@@ -54,11 +54,14 @@ impl Theme {
         Style::new()
     }
 
+    /// Faded default foreground. Not `DarkGray` (ANSI bright black): many dark
+    /// themes map it to black or to the background, which hides the text.
+    #[expect(
+        clippy::unused_self,
+        reason = "every style is a method, so call sites read alike"
+    )]
     pub fn dim(self) -> Style {
-        match self.color {
-            Palette::Ansi => Style::new().fg(Color::DarkGray),
-            Palette::Mono => Style::new().add_modifier(Modifier::DIM),
-        }
+        Style::new().add_modifier(Modifier::DIM)
     }
 
     #[expect(
