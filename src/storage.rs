@@ -10,6 +10,7 @@
 //!   "customExercises": [{ "name": "Cable Fly", "primaryMuscles": ["chest"] }],
 //!   "notes": { "Squat": "Belt from 140" },
 //!   "recentExercises": ["Squat"],
+//!   "untrackedMuscles": ["abs"],
 //!   "weeklySets": { "2026-W44": { "chest": 3, "triceps": 1.5 } }
 //! }
 //! ```
@@ -27,9 +28,11 @@ use color_eyre::{
     eyre::{WrapErr, bail, eyre},
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::domain::{
-    Catalog, ExerciseDraft, Muscle, Origin, Target, Tracker, TrainingLog, Week, WeekSets,
+    Catalog, ExerciseDraft, LastTracked, Muscle, Origin, Target, TrackedMuscles, Tracker,
+    TrainingLog, Week, WeekSets,
 };
 
 const FORMAT_VERSION: u32 = 1;
@@ -56,6 +59,10 @@ struct StoredData {
     notes: BTreeMap<String, String>,
     #[serde(default)]
     recent_exercises: Vec<String>,
+    /// Muscles excluded from targets. Names stay strings so one unknown name
+    /// cannot make the whole file unreadable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    untracked_muscles: Vec<String>,
     #[serde(default)]
     weekly_sets: BTreeMap<Week, WeekSets>,
 }
@@ -290,6 +297,14 @@ fn snapshot(tracker: &Tracker) -> StoredData {
         custom_exercises,
         notes,
         recent_exercises: tracker.recent_names().to_vec(),
+        untracked_muscles: tracker
+            .tracked
+            .untracked()
+            .filter_map(|muscle| match serde_json::to_value(muscle) {
+                Ok(Value::String(name)) => Some(name),
+                _ => None,
+            })
+            .collect(),
         weekly_sets: tracker.log.weeks().clone(),
     }
 }
@@ -323,10 +338,28 @@ fn restore(stored: StoredData, catalog: Catalog) -> Loaded {
     }
     tracker.set_recents(stored.recent_exercises);
     tracker.log = TrainingLog::from_weeks(stored.weekly_sets);
+    restore_tracked(&mut tracker, &stored.untracked_muscles, &mut warnings);
     Loaded {
         tracker,
         warnings,
         backup: None,
+    }
+}
+
+fn restore_tracked(tracker: &mut Tracker, names: &[String], warnings: &mut Vec<String>) {
+    let mut untracked = Vec::new();
+    for name in names {
+        match serde_json::from_value::<Muscle>(Value::String(name.clone())) {
+            Ok(muscle) => untracked.push(muscle),
+            Err(_) => warnings.push(format!(
+                "Ignored unknown muscle '{name}' in untrackedMuscles."
+            )),
+        }
+    }
+    match TrackedMuscles::from_untracked(untracked) {
+        Ok(set) => tracker.tracked = set,
+        Err(LastTracked) => warnings
+            .push("Ignored untrackedMuscles: at least one muscle must stay tracked.".to_owned()),
     }
 }
 
@@ -365,6 +398,63 @@ mod tests {
 
     fn load(storage: &mut Storage, unparseable: Unparseable) -> Result<Loaded> {
         storage.load(Catalog::built_in().unwrap(), unparseable)
+    }
+
+    #[test]
+    fn untracked_muscles_round_trip() {
+        let mut tracker = sample();
+        tracker.tracked.toggle(Muscle::Abs).unwrap();
+        let json = serde_json::to_value(snapshot(&tracker)).unwrap();
+        assert_eq!(json["untrackedMuscles"], serde_json::json!(["abs"]));
+        let loaded = restore(
+            serde_json::from_value(json).unwrap(),
+            Catalog::built_in().unwrap(),
+        );
+        assert!(!loaded.tracker.tracked.is_tracked(Muscle::Abs));
+        assert!(loaded.warnings.is_empty());
+    }
+
+    #[test]
+    fn files_without_the_field_track_everything() {
+        let json = serde_json::to_value(snapshot(&sample())).unwrap();
+        assert!(json.get("untrackedMuscles").is_none());
+        let stored: StoredData =
+            serde_json::from_str(r#"{ "version": 1, "targetSets": 12 }"#).unwrap();
+        let loaded = restore(stored, Catalog::built_in().unwrap());
+        assert_eq!(loaded.tracker.tracked.tracked_count(), 15);
+    }
+
+    #[test]
+    fn unknown_untracked_names_are_skipped_with_a_warning() {
+        let stored: StoredData =
+            serde_json::from_str(r#"{ "version": 1, "untrackedMuscles": ["abs", "neck"] }"#)
+                .unwrap();
+        let loaded = restore(stored, Catalog::built_in().unwrap());
+        assert!(!loaded.tracker.tracked.is_tracked(Muscle::Abs));
+        assert_eq!(loaded.warnings.len(), 1);
+        assert!(loaded.warnings[0].contains("neck"));
+    }
+
+    #[test]
+    fn untracking_every_muscle_is_ignored_with_a_warning() {
+        let names: Vec<String> = Muscle::ALL
+            .iter()
+            .map(|m| {
+                serde_json::to_value(m)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        let stored = StoredData {
+            version: 1,
+            untracked_muscles: names,
+            ..StoredData::default()
+        };
+        let loaded = restore(stored, Catalog::built_in().unwrap());
+        assert_eq!(loaded.tracker.tracked.tracked_count(), 15);
+        assert_eq!(loaded.warnings.len(), 1);
     }
 
     #[test]

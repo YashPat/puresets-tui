@@ -14,10 +14,6 @@ pub struct TrackedMuscles {
 
 /// Untracking would leave no muscle tracked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "consumed by later untracked-muscles tasks")
-)]
 pub struct LastTracked;
 
 impl fmt::Display for LastTracked {
