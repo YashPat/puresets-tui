@@ -41,7 +41,13 @@ const CARDS_IN_ROW: u16 = 96;
 pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, theme: Theme) {
     let target = app.target();
     let current = app.current_week();
-    let insights = Insights::compute(&app.tracker.log, current, app.period, target);
+    let insights = Insights::compute(
+        &app.tracker.log,
+        current,
+        app.period,
+        target,
+        &app.tracker.tracked,
+    );
 
     let card_rows: u16 = if area.width >= CARDS_IN_ROW { 1 } else { 2 };
     let [selector, _, cards, _, body] = Layout::vertical([
@@ -164,8 +170,10 @@ fn draw_card(
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
+    // Temporary until the untracked display lands.
+    let completion = summary.completion.unwrap_or(0);
     let width = usize::from(inner.width);
-    let filled = width * usize::from(summary.completion.min(100)) / 100;
+    let filled = width * usize::from(completion.min(100)) / 100;
     let level_style = theme.level(ProgressLevel::of(summary.average, target));
     let below = match summary.below_target {
         0 => Span::styled("✓ all on target", theme.success()),
@@ -184,7 +192,7 @@ fn draw_card(
             Span::styled("░".repeat(width.saturating_sub(filled)), theme.dim()),
         ]),
         Line::from(vec![
-            Span::styled(format!("{}%", summary.completion), theme.bold()),
+            Span::styled(format!("{completion}%"), theme.bold()),
             Span::styled(" of target", theme.dim()),
         ]),
         Line::from(below),
@@ -376,6 +384,7 @@ fn draw_heatmap(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
         current,
         HEATMAP_WEEKS,
         app.target(),
+        &app.tracker.tracked,
     );
     let mut lines = vec![Line::styled("MUSCLES BY WEEK", theme.heading())];
     for (muscle, levels) in rows {

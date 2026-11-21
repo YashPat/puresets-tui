@@ -1,6 +1,6 @@
 use std::fmt;
 
-use super::{Category, Muscle, Sets, TrainingLog, Week};
+use super::{Category, Muscle, Sets, TrackedMuscles, TrainingLog, Week};
 
 /// Weekly hard-set target per muscle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -176,10 +176,12 @@ impl Period {
 pub struct CategorySummary {
     pub category: Category,
     pub total: Sets,
-    /// Average weekly sets per muscle.
+    /// Average weekly sets per tracked muscle (per muscle when none is tracked).
     pub average: Sets,
-    /// Share of the combined target met, counting each muscle up to its target.
-    pub completion: u8,
+    /// Share of the combined target met by tracked muscles, counting each up
+    /// to its target. `None` when the category has no tracked muscles.
+    pub completion: Option<u8>,
+    /// Tracked muscles under their target.
     pub below_target: usize,
 }
 
@@ -197,8 +199,16 @@ impl Insights {
     /// Summarises the `period` ending with `current`.
     ///
     /// Averages are per week, rounded down to the nearest half set, so a
-    /// four-week view compares directly with the weekly target.
-    pub fn compute(log: &TrainingLog, current: Week, period: Period, target: Target) -> Self {
+    /// four-week view compares directly with the weekly target. Untracked
+    /// muscles are left out of category completion, averages and
+    /// below-target counts, but still count toward every total.
+    pub fn compute(
+        log: &TrainingLog,
+        current: Week,
+        period: Period,
+        target: Target,
+        tracked: &TrackedMuscles,
+    ) -> Self {
         let weeks: Vec<Week> = current.trailing(period.weeks()).collect();
         let week_count = u32::try_from(weeks.len()).unwrap_or(u32::MAX).max(1);
         let average = |total: Sets| Sets::from_halves(total.halves() / week_count);
@@ -216,7 +226,7 @@ impl Insights {
                     .copied()
                     .filter(|(muscle, _)| muscle.category() == category)
                     .collect();
-                summarise(category, &members, &weeks, log, target)
+                summarise(category, &members, &weeks, log, target, tracked)
             })
             .collect();
 
@@ -246,25 +256,40 @@ fn summarise(
     weeks: &[Week],
     log: &TrainingLog,
     target: Target,
+    tracked: &TrackedMuscles,
 ) -> CategorySummary {
     let total: Sets = members
         .iter()
         .map(|&(muscle, _)| log.total_for(muscle, weeks))
         .sum();
-    let member_count = u32::try_from(members.len()).unwrap_or(u32::MAX).max(1);
-    let average_sum: Sets = members.iter().map(|&(_, sets)| sets).sum();
-    let capped: u64 = members
+    let counted: Vec<(Muscle, Sets)> = members
         .iter()
-        .map(|&(_, sets)| u64::from(sets.min(target.sets()).halves()))
-        .sum();
-    let goal = u64::from(target.sets().halves()) * u64::from(member_count);
-    let completion = u8::try_from(capped * 100 / goal.max(1)).unwrap_or(100);
+        .copied()
+        .filter(|&(muscle, _)| tracked.is_tracked(muscle))
+        .collect();
+    // With nothing tracked the average still describes every member.
+    let averaged = if counted.is_empty() {
+        members
+    } else {
+        &counted
+    };
+    let average_count = u32::try_from(averaged.len()).unwrap_or(u32::MAX).max(1);
+    let average_sum: Sets = averaged.iter().map(|&(_, sets)| sets).sum();
+    let completion = (!counted.is_empty()).then(|| {
+        let capped: u64 = counted
+            .iter()
+            .map(|&(_, sets)| u64::from(sets.min(target.sets()).halves()))
+            .sum();
+        let goal =
+            u64::from(target.sets().halves()) * u64::try_from(counted.len()).unwrap_or(u64::MAX);
+        u8::try_from(capped * 100 / goal.max(1)).unwrap_or(100)
+    });
     CategorySummary {
         category,
         total,
-        average: Sets::from_halves(average_sum.halves() / member_count),
+        average: Sets::from_halves(average_sum.halves() / average_count),
         completion,
-        below_target: members
+        below_target: counted
             .iter()
             .filter(|&&(_, sets)| sets < target.sets())
             .count(),
@@ -308,13 +333,14 @@ pub fn dose_response() -> Vec<DosePoint> {
 /// Muscles come in [`Muscle::ALL`] order; each row runs oldest to newest and
 /// ends with `current`. Weeks before `first_week` are `None` ("no data"), not
 /// [`ProgressLevel::Low`], because nothing was being tracked yet. With no
-/// `first_week` every cell is `None`.
+/// `first_week` every cell is `None`, as is every cell of an untracked muscle.
 pub fn muscle_week_levels(
     log: &TrainingLog,
     first_week: Option<Week>,
     current: Week,
     weeks: usize,
     target: Target,
+    tracked: &TrackedMuscles,
 ) -> Vec<(Muscle, Vec<Option<ProgressLevel>>)> {
     let span: Vec<Week> = current.trailing(weeks).collect();
     Muscle::ALL
@@ -325,7 +351,7 @@ pub fn muscle_week_levels(
                 .rev()
                 .map(|&week| {
                     first_week
-                        .filter(|&first| week >= first)
+                        .filter(|&first| week >= first && tracked.is_tracked(muscle))
                         .map(|_| ProgressLevel::of(log.sets(week, muscle), target))
                 })
                 .collect();
@@ -379,16 +405,56 @@ mod tests {
         log.adjust(week, Muscle::Chest, Change::Add(Sets::whole(12)));
         log.adjust(week, Muscle::Triceps, Change::Add(Sets::whole(4)));
 
-        let insights = Insights::compute(&log, week, Period::ThisWeek, target(8));
+        let insights = Insights::compute(
+            &log,
+            week,
+            Period::ThisWeek,
+            target(8),
+            &TrackedMuscles::default(),
+        );
         let push = insights.categories[0];
         assert_eq!(push.category, Category::Push);
         assert_eq!(push.total, Sets::whole(16));
         assert_eq!(push.average, Sets::whole(4));
         // Chest counts 8 (capped) + triceps 4 = 12 of 32.
-        assert_eq!(push.completion, 37);
+        assert_eq!(push.completion, Some(37));
         assert_eq!(push.below_target, 3);
         assert_eq!(insights.ranked()[0], (Muscle::Chest, Sets::whole(12)));
         assert_eq!(insights.total, Sets::whole(16));
+    }
+
+    #[test]
+    fn untracked_muscles_do_not_count_toward_the_category() {
+        let week = Week::new(2026, 44).unwrap();
+        let mut log = TrainingLog::new();
+        log.adjust(week, Muscle::Chest, Change::Add(Sets::whole(8)));
+        log.adjust(week, Muscle::Triceps, Change::Add(Sets::whole(2)));
+        let tracked = TrackedMuscles::from_untracked([
+            Muscle::FrontDelts,
+            Muscle::LateralDelts,
+            Muscle::Triceps,
+        ])
+        .unwrap();
+        let push =
+            Insights::compute(&log, week, Period::ThisWeek, target(8), &tracked).categories[0];
+        assert_eq!(push.completion, Some(100));
+        assert_eq!(push.below_target, 0);
+        assert_eq!(push.average, Sets::whole(8));
+        assert_eq!(push.total, Sets::whole(10)); // totals keep untracked sets
+    }
+
+    #[test]
+    fn a_fully_untracked_category_has_no_completion() {
+        let week = Week::new(2026, 44).unwrap();
+        let mut log = TrainingLog::new();
+        log.adjust(week, Muscle::Abs, Change::Add(Sets::whole(3)));
+        let tracked = TrackedMuscles::from_untracked([Muscle::Abs]).unwrap();
+        let core =
+            Insights::compute(&log, week, Period::ThisWeek, target(8), &tracked).categories[3];
+        assert_eq!(core.completion, None);
+        assert_eq!(core.below_target, 0);
+        assert_eq!(core.average, Sets::whole(3));
+        assert_eq!(core.total, Sets::whole(3));
     }
 
     #[test]
@@ -397,7 +463,13 @@ mod tests {
         let mut log = TrainingLog::new();
         log.adjust(week, Muscle::Quads, Change::Add(Sets::whole(10)));
         log.adjust(week.previous(), Muscle::Quads, Change::Add(Sets::whole(6)));
-        let insights = Insights::compute(&log, week, Period::FourWeeks, target(8));
+        let insights = Insights::compute(
+            &log,
+            week,
+            Period::FourWeeks,
+            target(8),
+            &TrackedMuscles::default(),
+        );
         let quads = insights.muscles[Muscle::Quads.index()];
         assert_eq!(quads, (Muscle::Quads, Sets::whole(4)));
     }
@@ -428,6 +500,25 @@ mod heatmap_tests {
         Week::new(2026, 44).unwrap()
     }
 
+    fn all() -> TrackedMuscles {
+        TrackedMuscles::default()
+    }
+
+    #[test]
+    fn untracked_heatmap_rows_are_blank() {
+        let tracked = TrackedMuscles::from_untracked([Muscle::Abs]).unwrap();
+        let levels = muscle_week_levels(
+            &TrainingLog::new(),
+            Some(week()),
+            week(),
+            3,
+            target(),
+            &tracked,
+        );
+        assert_eq!(row(&levels, Muscle::Abs), [None; 3]);
+        assert_eq!(row(&levels, Muscle::Chest)[2], Some(ProgressLevel::Low));
+    }
+
     fn row(
         levels: &[(Muscle, Vec<Option<ProgressLevel>>)],
         muscle: Muscle,
@@ -437,7 +528,7 @@ mod heatmap_tests {
 
     #[test]
     fn an_untracked_log_has_no_data_anywhere() {
-        let levels = muscle_week_levels(&TrainingLog::new(), None, week(), 12, target());
+        let levels = muscle_week_levels(&TrainingLog::new(), None, week(), 12, target(), &all());
         assert_eq!(levels.len(), Muscle::ALL.len());
         assert!(levels.iter().all(|(_, row)| row.len() == 12));
         assert!(levels.iter().flat_map(|(_, row)| row).all(Option::is_none));
@@ -445,7 +536,7 @@ mod heatmap_tests {
 
     #[test]
     fn muscles_follow_the_display_order() {
-        let levels = muscle_week_levels(&TrainingLog::new(), None, week(), 3, target());
+        let levels = muscle_week_levels(&TrainingLog::new(), None, week(), 3, target(), &all());
         let muscles: Vec<Muscle> = levels.iter().map(|(muscle, _)| *muscle).collect();
         assert_eq!(muscles, Muscle::ALL);
     }
@@ -453,7 +544,14 @@ mod heatmap_tests {
     #[test]
     fn weeks_before_the_first_are_no_data_and_idle_weeks_after_are_low() {
         let first = week().previous().previous();
-        let levels = muscle_week_levels(&TrainingLog::new(), Some(first), week(), 5, target());
+        let levels = muscle_week_levels(
+            &TrainingLog::new(),
+            Some(first),
+            week(),
+            5,
+            target(),
+            &all(),
+        );
         let low = Some(ProgressLevel::Low);
         assert_eq!(
             row(&levels, Muscle::Chest),
@@ -476,7 +574,7 @@ mod heatmap_tests {
             log.adjust(at, Muscle::Chest, Change::Add(Sets::whole(count)));
             at = at.next();
         }
-        let levels = muscle_week_levels(&log, log.earliest_week(), week(), 5, target());
+        let levels = muscle_week_levels(&log, log.earliest_week(), week(), 5, target(), &all());
         assert_eq!(
             row(&levels, Muscle::Chest),
             [
