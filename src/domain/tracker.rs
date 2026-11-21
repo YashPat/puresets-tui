@@ -1,4 +1,4 @@
-use super::{Catalog, Credit, Exercise, Target, TrainingLog, Week};
+use super::{Catalog, Credit, Exercise, Target, TrackedMuscles, TrainingLog, Week};
 
 /// How many recently logged exercises are offered first in the log sheet.
 pub const RECENT_LIMIT: usize = 8;
@@ -12,6 +12,8 @@ pub struct Tracker {
     pub target: Option<Target>,
     /// The week the user started tracking; the home screen browses back to it.
     pub first_week: Option<Week>,
+    /// Muscles that count toward targets; untracked ones are still logged.
+    pub tracked: TrackedMuscles,
     recents: Vec<String>,
 }
 
@@ -22,6 +24,7 @@ impl Tracker {
             log: TrainingLog::new(),
             target: None,
             first_week: None,
+            tracked: TrackedMuscles::default(),
             recents: Vec::new(),
         }
     }

@@ -7,6 +7,7 @@ mod insights;
 mod log;
 mod muscle;
 mod sets;
+mod tracked;
 mod tracker;
 mod week;
 
@@ -18,5 +19,7 @@ pub use insights::{
 pub use log::{Change, TrainingLog, WeekSets};
 pub use muscle::{Category, Muscle};
 pub use sets::Sets;
+#[expect(unused_imports, reason = "consumed by later untracked-muscles tasks")]
+pub use tracked::{LastTracked, TrackedMuscles};
 pub use tracker::Tracker;
 pub use week::Week;
