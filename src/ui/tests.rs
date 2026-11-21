@@ -290,3 +290,17 @@ fn home_marks_untracked_muscles_and_leaves_them_out_of_the_count() {
     let abs = &line[line.find("Abs").unwrap()..];
     assert!(abs.contains("untracked") && !abs.contains("to go") && !abs.contains("/ "));
 }
+
+#[test]
+fn insights_shows_untracked_muscles_and_categories() {
+    let mut app = onboarded();
+    app.tracker.tracked.toggle(Muscle::Abs).unwrap();
+    app.tab = Tab::Insights;
+    let screen = render(&mut app, 120, 40);
+    assert_eq!(screen.matches("% of target").count(), 3);
+    assert!(
+        screen
+            .lines()
+            .any(|l| l.contains("Abs") && l.contains("untracked"))
+    );
+}

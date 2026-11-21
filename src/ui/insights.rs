@@ -170,15 +170,33 @@ fn draw_card(
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    // Temporary until the untracked display lands.
-    let completion = summary.completion.unwrap_or(0);
     let width = usize::from(inner.width);
-    let filled = width * usize::from(completion.min(100)) / 100;
-    let level_style = theme.level(ProgressLevel::of(summary.average, target));
     let below = match summary.below_target {
         0 => Span::styled("✓ all on target", theme.success()),
         1 => Span::styled("1 muscle below target", theme.dim()),
         n => Span::styled(format!("{n} muscles below target"), theme.dim()),
+    };
+    let (bar, progress, below) = match summary.completion {
+        Some(completion) => {
+            let filled = width * usize::from(completion.min(100)) / 100;
+            let level_style = theme.level(ProgressLevel::of(summary.average, target));
+            (
+                vec![
+                    Span::styled("█".repeat(filled), level_style),
+                    Span::styled("░".repeat(width.saturating_sub(filled)), theme.dim()),
+                ],
+                vec![
+                    Span::styled(format!("{completion}%"), theme.bold()),
+                    Span::styled(" of target", theme.dim()),
+                ],
+                Line::from(below),
+            )
+        }
+        None => (
+            vec![Span::styled("░".repeat(width), theme.dim())],
+            vec![Span::styled("untracked", theme.dim())],
+            Line::raw(""),
+        ),
     };
     let lines = vec![
         Line::from(vec![
@@ -187,15 +205,9 @@ fn draw_card(
             Span::styled(summary.total.to_string(), theme.bold()),
             Span::styled(" total", theme.dim()),
         ]),
-        Line::from(vec![
-            Span::styled("█".repeat(filled), level_style),
-            Span::styled("░".repeat(width.saturating_sub(filled)), theme.dim()),
-        ]),
-        Line::from(vec![
-            Span::styled(format!("{completion}%"), theme.bold()),
-            Span::styled(" of target", theme.dim()),
-        ]),
-        Line::from(below),
+        Line::from(bar),
+        Line::from(progress),
+        below,
     ];
     frame.render_widget(Paragraph::new(lines), inner);
 }
@@ -235,18 +247,33 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
         lines.push(Line::raw(""));
     }
     for (muscle, sets) in insights.ranked() {
-        let mut spans = vec![Span::styled(fit(muscle.name(), NAME), theme.text())];
+        let tracked = app.tracker.tracked.is_tracked(muscle);
+        let name_style = if tracked { theme.text() } else { theme.dim() };
+        let mut spans = vec![Span::styled(fit(muscle.name(), NAME), name_style)];
         if show_trend {
             let weeks: Vec<Sets> = trend_weeks
                 .iter()
                 .rev()
                 .map(|&week| app.tracker.log.sets(week, muscle))
                 .collect();
-            spans.extend(sparkline(&weeks, target, theme));
+            let mut trend = sparkline(&weeks, target, theme);
+            if !tracked {
+                for span in &mut trend {
+                    span.style = theme.dim();
+                }
+            }
+            spans.extend(trend);
             spans.push(Span::raw(" "));
         }
         if show_bar {
-            spans.extend(set_bar(sets, target, bar_room, theme));
+            let bar = set_bar(sets, target, bar_room, theme);
+            if tracked {
+                spans.extend(bar);
+            } else {
+                // Keep the counts aligned with the rows that have a bar.
+                let blank = bar.iter().map(Span::width).sum();
+                spans.push(Span::raw(" ".repeat(blank)));
+            }
         }
         let count_style = if sets.is_zero() {
             theme.dim()
@@ -254,6 +281,11 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
             theme.bold()
         };
         spans.push(Span::styled(format!(" {sets:>4} "), count_style));
+        if !tracked {
+            spans.push(Span::styled("untracked", theme.dim()));
+            lines.push(Line::from(spans));
+            continue;
+        }
         let status_style = if sets >= target.sets() {
             theme.success()
         } else {
@@ -388,7 +420,12 @@ fn draw_heatmap(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
     );
     let mut lines = vec![Line::styled("MUSCLES BY WEEK", theme.heading())];
     for (muscle, levels) in rows {
-        let mut spans = vec![Span::styled(fit(muscle.name(), NAME + 1), theme.text())];
+        let name_style = if app.tracker.tracked.is_tracked(muscle) {
+            theme.text()
+        } else {
+            theme.dim()
+        };
+        let mut spans = vec![Span::styled(fit(muscle.name(), NAME + 1), name_style)];
         spans.extend(levels.into_iter().map(|level| heat_span(level, theme)));
         lines.push(Line::from(spans));
     }
