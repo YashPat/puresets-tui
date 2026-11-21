@@ -327,7 +327,7 @@ fn the_settings_arrows_and_presets_change_the_target() {
     for goal in [Goal::Optimal, Goal::Moderate] {
         let (buffer, hits) = frame(&mut app, 80, 24);
         // Below the current preset's name on the target line.
-        let row = find(&buffer, goal.name(), 6).expect("every preset is listed");
+        let row = find(&buffer, goal.name(), 4).expect("every preset is listed");
         mouse(&mut app, &hits, row, MouseAction::Click);
         assert_eq!(app.target(), goal.target());
     }

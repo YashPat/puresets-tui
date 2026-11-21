@@ -12,7 +12,9 @@ use ratatui::{
 use super::{
     HitMap,
     theme::Theme,
-    widgets::{MUSCLE_GRID_HEIGHT, Row, grid_cell, muscle_grid, row_in, span_areas, wrapped_row},
+    widgets::{
+        MUSCLE_GRID_HEIGHT, Row, fit, grid_cell, muscle_grid, row_in, span_areas, wrapped_row,
+    },
 };
 use crate::{
     app::{App, MouseTarget},
@@ -21,7 +23,7 @@ use crate::{
 
 /// Lines of the target section, for placing click targets.
 const TARGET_LINE: usize = 1;
-const FIRST_GOAL_LINE: usize = 4;
+const FIRST_GOAL_LINE: usize = 3;
 
 const LABEL_WIDTH: usize = 18;
 
@@ -47,19 +49,17 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, the
             arrow(" ›", at_max),
             Span::raw("   "),
             preset,
-        ]),
-        Line::from(vec![
-            Span::raw(" ".repeat(LABEL_WIDTH)),
             Span::styled(
-                format!("h/l to change, {} to {}", Target::MIN, Target::MAX),
+                format!("   h/l to change, {} to {}", Target::MIN, Target::MAX),
                 theme.dim(),
             ),
         ]),
         Line::raw(""),
     ];
+    // Each goal keeps to one row; its blurb is cut short rather than wrapped.
     for (key, goal) in [("m", Goal::Moderate), ("o", Goal::Optimal)] {
         let active = target.goal() == Some(goal);
-        lines.push(Line::from(vec![
+        let mut spans = vec![
             Span::raw(" ".repeat(LABEL_WIDTH)),
             Span::styled(format!("{key} "), theme.key()),
             Span::styled(
@@ -71,8 +71,12 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, the
                 },
             ),
             Span::styled(format!("{:>2} sets  ", goal.target()), theme.text()),
-            Span::styled(goal.blurb(), theme.dim()),
-        ]));
+        ];
+        let used: usize = spans.iter().map(Span::width).sum();
+        let room = usize::from(area.width).saturating_sub(used);
+        let blurb = fit(goal.blurb(), room);
+        spans.push(Span::styled(blurb.trim_end().to_owned(), theme.dim()));
+        lines.push(Line::from(spans));
     }
 
     lines.extend([

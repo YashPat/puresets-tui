@@ -136,7 +136,7 @@ const HELP: &[HelpSection] = &[
         "Insights · Why · Settings",
         &[
             ("h/l", "change period / target"),
-            ("j/k", "scroll"),
+            ("j/k", "scroll / select muscle"),
             ("m / o", "moderate / optimal target"),
             ("space", "track / untrack muscle"),
         ],
