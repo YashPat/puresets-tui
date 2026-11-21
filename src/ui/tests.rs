@@ -152,6 +152,20 @@ fn logging_flow_renders_each_step() {
 }
 
 #[test]
+fn log_sheet_credit_preview_does_not_judge_untracked_muscles() {
+    let mut app = onboarded();
+    app.tracker.tracked.toggle(Muscle::Abs).unwrap();
+    type_text(&mut app, "a");
+    type_text(&mut app, "crunch");
+    press(&mut app, &[KeyCode::Enter]);
+    let screen = render(&mut app, 100, 32);
+    let abs = screen.lines().find(|l| l.contains("Abs")).unwrap();
+    assert!(abs.contains("0 → 1"), "{abs}");
+    assert!(abs.contains("untracked"), "{abs}");
+    assert!(!abs.contains("to go") && !abs.contains("/ "), "{abs}");
+}
+
+#[test]
 fn search_with_no_match_offers_to_create() {
     let mut app = onboarded();
     type_text(&mut app, "a");

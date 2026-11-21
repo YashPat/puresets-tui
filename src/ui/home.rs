@@ -21,6 +21,10 @@ use crate::{
 /// Width at which the categories are shown in two columns.
 const TWO_COLUMNS: u16 = 110;
 const NAME_WIDTH: usize = 14;
+/// Width the target is padded to in the `" / {target}"` column.
+const TARGET_PAD: usize = 3;
+/// Width of that whole column, which untracked rows leave blank.
+const TARGET_COLUMN_WIDTH: usize = " / ".len() + TARGET_PAD;
 /// "▸ " marker before the name.
 const MARKER_WIDTH: u16 = 2;
 /// " 12.5 / 12 " count column.
@@ -289,12 +293,15 @@ fn muscle_row(
     spans.push(Span::styled(format!(" {sets:>4}"), count_style));
     if !tracked {
         spans.push(Span::styled(
-            format!("{:width$} untracked", "", width = 6),
+            format!("{:width$} untracked", "", width = TARGET_COLUMN_WIDTH),
             theme.dim(),
         ));
         return Line::from(spans);
     }
-    spans.push(Span::styled(format!(" / {target:<3}"), theme.dim()));
+    spans.push(Span::styled(
+        format!(" / {target:<TARGET_PAD$}"),
+        theme.dim(),
+    ));
     let status = status_text(sets, target);
     let status_style = if pulse {
         theme.pulse()

@@ -22,7 +22,7 @@ use crate::{
         CreateForm, Field, LogSheet, MAX_SETS, MouseTarget, NoteEditor, PickRow, SetCount, Step,
         TextInput,
     },
-    domain::{Exercise, Muscle, Origin, Role, Tracker, Week, fuzzy},
+    domain::{Credit, Exercise, Muscle, Origin, Role, Target, Tracker, Week, fuzzy},
 };
 
 const SHEET_WIDTH: u16 = 80;
@@ -428,29 +428,7 @@ fn draw_sets(
         theme.dim(),
     ));
     for credit in exercise.credits(sets.count) {
-        let before = tracker.log.sets(week, credit.muscle);
-        let after = before + credit.sets;
-        let role_style = match credit.role {
-            Role::Primary => theme.text(),
-            Role::Secondary => theme.dim(),
-        };
-        let status_style = if after >= target.sets() {
-            theme.success()
-        } else {
-            theme.dim()
-        };
-        lines.push(Line::from(vec![
-            Span::styled(
-                fit(credit.muscle.name(), 16),
-                theme.category(credit.muscle.category()),
-            ),
-            Span::styled(fit(credit.role.label(), 11), role_style),
-            Span::styled(fit(&format!("+{}", credit.sets), 8), theme.bold()),
-            Span::styled(format!("{before} → "), theme.dim()),
-            Span::styled(after.to_string(), theme.bold()),
-            Span::styled(format!(" / {target}   "), theme.dim()),
-            Span::styled(status_text(after, target), status_style),
-        ]));
+        lines.push(credit_line(credit, tracker, week, target, theme));
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(
@@ -602,4 +580,42 @@ fn draw_confirm(
     hits.add(spans[0].union(spans[1]), key(KeyCode::Char('y')));
     hits.add(spans[2].union(spans[3]), key(KeyCode::Char('n')));
     frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), area);
+}
+
+/// One muscle in the credit preview; untracked muscles are not judged against the target.
+fn credit_line(
+    credit: Credit,
+    tracker: &Tracker,
+    week: Week,
+    target: Target,
+    theme: Theme,
+) -> Line<'static> {
+    let before = tracker.log.sets(week, credit.muscle);
+    let after = before + credit.sets;
+    let role_style = match credit.role {
+        Role::Primary => theme.text(),
+        Role::Secondary => theme.dim(),
+    };
+    let mut line = vec![
+        Span::styled(
+            fit(credit.muscle.name(), 16),
+            theme.category(credit.muscle.category()),
+        ),
+        Span::styled(fit(credit.role.label(), 11), role_style),
+        Span::styled(fit(&format!("+{}", credit.sets), 8), theme.bold()),
+        Span::styled(format!("{before} → "), theme.dim()),
+        Span::styled(after.to_string(), theme.bold()),
+    ];
+    if tracker.tracked.is_tracked(credit.muscle) {
+        let status_style = if after >= target.sets() {
+            theme.success()
+        } else {
+            theme.dim()
+        };
+        line.push(Span::styled(format!(" / {target}   "), theme.dim()));
+        line.push(Span::styled(status_text(after, target), status_style));
+    } else {
+        line.push(Span::styled("  untracked", theme.dim()));
+    }
+    Line::from(line)
 }

@@ -171,15 +171,15 @@ fn draw_card(
     frame.render_widget(block, area);
 
     let width = usize::from(inner.width);
-    let below = match summary.below_target {
-        0 => Span::styled("✓ all on target", theme.success()),
-        1 => Span::styled("1 muscle below target", theme.dim()),
-        n => Span::styled(format!("{n} muscles below target"), theme.dim()),
-    };
     let (bar, progress, below) = match summary.completion {
         Some(completion) => {
             let filled = width * usize::from(completion.min(100)) / 100;
             let level_style = theme.level(ProgressLevel::of(summary.average, target));
+            let below = match summary.below_target {
+                0 => Span::styled("✓ all on target", theme.success()),
+                1 => Span::styled("1 muscle below target", theme.dim()),
+                n => Span::styled(format!("{n} muscles below target"), theme.dim()),
+            };
             (
                 vec![
                     Span::styled("█".repeat(filled), level_style),

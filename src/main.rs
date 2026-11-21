@@ -338,8 +338,12 @@ fn summary(loaded: &Loaded, week: Week) -> String {
             let _ = writeln!(out, "{}", muscle.category().name().to_uppercase());
         }
         let sets = tracker.log.sets(week, muscle);
-        let mark = if sets >= target.sets() { "✓" } else { " " };
-        let _ = writeln!(out, "  {:<14}{sets:>5} / {target}  {mark}", muscle.name());
+        if tracker.tracked.is_tracked(muscle) {
+            let mark = if sets >= target.sets() { "✓" } else { " " };
+            let _ = writeln!(out, "  {:<14}{sets:>5} / {target}  {mark}", muscle.name());
+        } else {
+            let _ = writeln!(out, "  {:<14}{sets:>5}   untracked", muscle.name());
+        }
     }
     let _ = write!(out, "\nTotal {} sets", tracker.log.week_total(week));
     for warning in &loaded.warnings {
@@ -370,6 +374,25 @@ mod tests {
         );
         assert!(args(&["--data"]).is_err());
         assert!(args(&["--bogus"]).is_err());
+    }
+
+    #[test]
+    fn summary_marks_untracked_muscles_instead_of_judging_them() {
+        let mut tracker = domain::Tracker::new(Catalog::built_in().unwrap());
+        tracker.tracked.toggle(Muscle::Chest).unwrap();
+        let week = Week::containing(jiff::civil::date(2026, 11, 1));
+        tracker.log_sets(week, "Bench Press", 10).unwrap();
+        let loaded = Loaded {
+            tracker,
+            warnings: Vec::new(),
+            backup: None,
+        };
+        let text = summary(&loaded, week);
+        let chest = text.lines().find(|l| l.contains("Chest")).unwrap();
+        assert!(chest.contains("untracked"), "{chest}");
+        assert!(!chest.contains('/') && !chest.contains('✓'), "{chest}");
+        let abs = text.lines().find(|l| l.contains("Abs")).unwrap();
+        assert!(abs.contains("/ "), "{abs}");
     }
 
     #[test]
