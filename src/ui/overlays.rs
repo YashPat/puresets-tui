@@ -138,6 +138,7 @@ const HELP: &[HelpSection] = &[
             ("h/l", "change period / target"),
             ("j/k", "scroll"),
             ("m / o", "moderate / optimal target"),
+            ("space", "track / untrack muscle"),
         ],
     ),
 ];

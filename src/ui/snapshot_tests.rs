@@ -13,7 +13,7 @@ use ratatui::{
 use super::{Theme, draw};
 use crate::{
     app::{App, Tab},
-    domain::{Catalog, ExerciseDraft, Muscle, Target, Tracker, Week},
+    domain::{Catalog, ExerciseDraft, Muscle, Target, TrackedMuscles, Tracker, Week},
 };
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 40)];
@@ -122,6 +122,19 @@ fn tabs() {
     for tab in Tab::ALL {
         assert_screens(&format!("tab_{}", tab.title().to_lowercase()), || {
             let mut app = seeded_app();
+            app.tab = tab;
+            app
+        });
+    }
+}
+
+#[test]
+fn untracked_muscles() {
+    for tab in [Tab::Home, Tab::Insights, Tab::Settings] {
+        assert_screens(&format!("untracked_{}", tab.title().to_lowercase()), || {
+            let mut app = seeded_app();
+            app.tracker.tracked = TrackedMuscles::from_untracked([Muscle::Abs])
+                .expect("Abs is not the last tracked muscle");
             app.tab = tab;
             app
         });

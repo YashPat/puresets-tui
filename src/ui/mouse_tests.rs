@@ -334,6 +334,18 @@ fn the_settings_arrows_and_presets_change_the_target() {
 }
 
 #[test]
+fn clicking_a_muscle_in_settings_toggles_it() {
+    let mut app = onboarded();
+    app.tab = Tab::Settings;
+    let (buffer, hits) = frame(&mut app, 80, 24);
+    let abs = find(&buffer, Muscle::Abs.name(), 2).expect("the grid lists every muscle");
+    assert_eq!(hits.at(abs), Some(MouseTarget::TrackMuscle(Muscle::Abs)));
+    mouse(&mut app, &hits, abs, MouseAction::Click);
+    assert_eq!(app.settings_muscle, Muscle::Abs);
+    assert!(!app.tracker.tracked.is_tracked(Muscle::Abs));
+}
+
+#[test]
 fn onboarding_goals_are_chosen_by_clicking() {
     let tracker = Tracker::new(Catalog::built_in().expect("bundled catalog parses"));
     let mut app = App::new(

@@ -3,16 +3,17 @@
 use std::cmp::Ordering;
 
 use ratatui::{
+    Frame,
     layout::{Constraint, Flex, Layout, Rect},
     style::Style,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
 };
 
-use super::theme::Theme;
+use super::{HitMap, theme::Theme};
 use crate::{
-    app::Fill,
-    domain::{ProgressLevel, Sets, Target},
+    app::{Fill, MouseTarget},
+    domain::{Category, Muscle, ProgressLevel, Sets, Target},
 };
 
 /// Whether a list row has the cursor on it.
@@ -207,6 +208,54 @@ pub fn fit(text: &str, width: usize) -> String {
     }
     out.extend(std::iter::repeat_n(' ', width.saturating_sub(used)));
     out
+}
+
+/// Rows of [`muscle_grid`]: a category heading over its longest column (Pull).
+pub const MUSCLE_GRID_HEIGHT: u16 = 7;
+
+/// One column per category (`PUSH  PULL  LEGS  CORE`), each muscle on its
+/// own row. `cell` draws a muscle's line and `target` names its click target.
+pub fn muscle_grid<'line>(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    hits: &mut HitMap,
+    theme: Theme,
+    target: fn(Muscle) -> MouseTarget,
+    mut cell: impl FnMut(Muscle) -> Line<'line>,
+) {
+    let columns = Layout::horizontal([Constraint::Fill(1); 4]).split(area);
+    for (column, category) in columns.iter().zip(Category::ALL) {
+        let mut lines = vec![Line::styled(
+            category.name().to_uppercase(),
+            theme.category(category),
+        )];
+        for (row, muscle) in (1..).zip(category.muscles()) {
+            hits.add(row_in(*column, row), target(muscle));
+            lines.push(cell(muscle));
+        }
+        frame.render_widget(Paragraph::new(lines), *column);
+    }
+}
+
+/// A grid cell: the `▸` cursor, a state symbol, then the muscle's name.
+///
+/// The name takes the selected style under the cursor, else `name_style`.
+pub fn grid_cell(
+    muscle: Muscle,
+    cursor: Row,
+    symbol: Span<'static>,
+    name_style: Style,
+    theme: Theme,
+) -> Line<'static> {
+    let (marker, name_style) = match cursor {
+        Row::Selected => ("▸", theme.selected()),
+        Row::Plain => (" ", name_style),
+    };
+    Line::from(vec![
+        Span::styled(marker, theme.selected()),
+        symbol,
+        Span::styled(muscle.name(), name_style),
+    ])
 }
 
 /// Sparkline steps, lowest to highest.

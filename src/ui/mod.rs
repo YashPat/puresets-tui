@@ -216,6 +216,7 @@ fn hint_key(hint: &str) -> Option<KeyEvent> {
         "enter" => KeyCode::Enter,
         "esc" => KeyCode::Esc,
         "tab" => KeyCode::Tab,
+        "space" => KeyCode::Char(' '),
         "ctrl-c" => return Some(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
         "ctrl-d" => return Some(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL)),
         _ => {
@@ -307,6 +308,8 @@ fn footer_hints(app: &App) -> Vec<(&'static str, &'static str)> {
                 ("h/l", "target"),
                 ("m", "moderate"),
                 ("o", "optimal"),
+                ("j/k", "muscle"),
+                ("space", "track"),
                 ("?", "help"),
                 ("q", "quit"),
             ],

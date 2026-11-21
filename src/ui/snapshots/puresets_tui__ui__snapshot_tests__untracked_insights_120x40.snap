@@ -1,0 +1,44 @@
+---
+source: src/ui/snapshot_tests.rs
+expression: "render(&mut app, width, height)"
+---
+ PureSets    1 Home   2 Insights   3 Why   4 Settings                                                 target 10 sets/wk
+
+   This week   4 weeks   52 weeks    Nov 2 – Nov 8  ·  88 sets logged
+
+  ╭ Push ────────────────────╮  ╭ Pull ───────────────────╮  ╭ Legs ────────────────────╮  ╭ Core ───────────────────╮
+  │ 7 avg/muscle  ·  28.5 to │  │ 5 avg/muscle  ·  32 tot │  │ 6 avg/muscle  ·  25 tota │  │ 2.5 avg/muscle  ·  2.5  │
+  │ ███████████████░░░░░░░░░ │  │ ███████████░░░░░░░░░░░░ │  │ ██████████████░░░░░░░░░░ │  │ ░░░░░░░░░░░░░░░░░░░░░░░ │
+  │ 66% of target            │  │ 51% of target           │  │ 60% of target            │  │ untracked               │
+  │ 3 muscles below target   │  │ 5 muscles below target  │  │ 3 muscles below target   │  │                         │
+  ╰──────────────────────────╯  ╰─────────────────────────╯  ╰──────────────────────────╯  ╰─────────────────────────╯
+
+  SETS THIS WEEK                                                         SETS PER WEEK
+                8 weeks
+  Front Delts   ▁▁▁▅▅▆▆█ ████████████████████│████░░   12 ✓ +2           0  0  0  0  0  0  0  51 51 67 67 88
+  Lower Back    ▁▁▁▅▅▆▆█ ████████████████████│██░░░░   11 ✓ +1                                            ██
+  Glutes        ▁▁▁▅▅▆▆█ ████████████████████│██░░░░   11 ✓ +1                                ▂▂ ▂▂ ██ ██ ██
+  Biceps        ▁▁▁▄▄▅▅▆ ██████████████████░░│░░░░░░    9 1 to go                             ██ ██ ██ ██ ██
+  Chest         ▁▁▁▃▃▄▄▆ ████████████████░░░░│░░░░░░    8 2 to go                             ██ ██ ██ ██ ██
+  Lateral Delts ▁▁▁▄▄▄▄▅ ████████████░░░░░░░░│░░░░░░    6 4 to go        34 35 36 37 38 39 40 41 42 43 44 45
+  Quads         ▁▁▁▄▄▄▄▅ ████████████░░░░░░░░│░░░░░░    6 4 to go        last 12 weeks, by week number
+  Lats          ▁▁▁▃▃▄▄▄ ██████████░░░░░░░░░░│░░░░░░    5 5 to go
+  Hamstrings    ▁▁▁▃▃▄▄▄ ██████████░░░░░░░░░░│░░░░░░    5 5 to go        MUSCLES BY WEEK
+  Forearms      ▁▁▁▃▃▃▃▄ █████████░░░░░░░░░░░│░░░░░░  4.5 5.5 to go      Chest          ··············██████████
+  Calves        ▁▁▁▃▃▃▃▃ ██████░░░░░░░░░░░░░░│░░░░░░    3 7 to go        Triceps        ··············██████████
+  Triceps       ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Front Delts    ··············██████████
+  Upper Back    ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Lateral Delts  ··············██████████
+  Abs           ▁▁▁▂▂▃▃▃                              2.5 untracked      Forearms       ··············██████████
+  Rear Delts    ▁▁▁▁▁▁▁▁ ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 10 to go       Biceps         ··············██████████
+                                                                         Lats           ··············██████████
+                                                                         Upper Back     ··············██████████
+                                                                         Lower Back     ··············██████████
+                                                                         Rear Delts     ··············██████████
+                                                                         Quads          ··············██████████
+                                                                         Glutes         ··············██████████
+                                                                         Hamstrings     ··············██████████
+                                                                         Calves         ··············██████████
+                                                                         Abs            ························
+                                                                                          35  37  39  41  43  45
+                                                                         █ <50% █ 50 █ 75 █ 100 █ 125+ · none
+ h/l period  ·  tab next screen  ·  ? help  ·  q quit

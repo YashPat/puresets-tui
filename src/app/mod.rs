@@ -83,6 +83,8 @@ pub enum MouseTarget {
     LogRow(usize),
     /// A muscle in the create form's grid.
     CreateMuscle(Muscle),
+    /// A muscle in the Settings grid; a click tracks or untracks it.
+    TrackMuscle(Muscle),
 }
 
 impl MouseTarget {
@@ -156,6 +158,8 @@ pub struct App {
     pub home_scroll: usize,
     pub period: Period,
     pub why_scroll: u16,
+    /// The muscle under the cursor in Settings, which space tracks or untracks.
+    pub settings_muscle: Muscle,
     pub toast: Option<Toast>,
     /// The clickable thing under the pointer; see [`App::hover`].
     pub hovered: Option<MouseTarget>,
@@ -186,6 +190,7 @@ impl App {
             home_scroll: 0,
             period: Period::ThisWeek,
             why_scroll: 0,
+            settings_muscle: Muscle::Chest,
             toast: None,
             hovered: None,
             data_path,
@@ -374,6 +379,10 @@ impl App {
             (MouseTarget::Period(period), MouseAction::Click) if self.tab == Tab::Insights => {
                 self.period = period;
             }
+            (MouseTarget::TrackMuscle(muscle), MouseAction::Click) if self.tab == Tab::Settings => {
+                self.settings_muscle = muscle;
+                self.toggle_tracked();
+            }
             (MouseTarget::Body | MouseTarget::Muscle(_), MouseAction::ScrollUp) => {
                 self.wheel(KeyCode::Up);
             }
@@ -501,14 +510,9 @@ impl App {
     }
 
     fn home_key(&mut self, key: KeyEvent) {
-        let index = self.selected.index();
         match key.code {
-            KeyCode::Down | KeyCode::Char('j') => {
-                self.selected = Muscle::ALL[(index + 1).min(Muscle::ALL.len() - 1)];
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.selected = Muscle::ALL[index.saturating_sub(1)];
-            }
+            KeyCode::Down | KeyCode::Char('j') => self.selected = self.selected.next(),
+            KeyCode::Up | KeyCode::Char('k') => self.selected = self.selected.previous(),
             KeyCode::Home | KeyCode::Char('g') => self.selected = Muscle::ALL[0],
             KeyCode::End | KeyCode::Char('G') => self.selected = Muscle::ALL[Muscle::ALL.len() - 1],
             KeyCode::Left | KeyCode::Char('h') => self.show_week(self.week.previous()),
@@ -559,7 +563,22 @@ impl App {
             }
             KeyCode::Char('m') => self.set_target(Goal::Moderate.target()),
             KeyCode::Char('o') => self.set_target(Goal::Optimal.target()),
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.settings_muscle = self.settings_muscle.next();
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.settings_muscle = self.settings_muscle.previous();
+            }
+            KeyCode::Char(' ') => self.toggle_tracked(),
             _ => {}
+        }
+    }
+
+    /// Tracks or untracks the Settings cursor's muscle, keeping one tracked.
+    fn toggle_tracked(&mut self) {
+        match self.tracker.tracked.toggle(self.settings_muscle) {
+            Ok(_) => self.dirty = true,
+            Err(last) => self.notify(ToastKind::Info, last.to_string()),
         }
     }
 
@@ -968,6 +987,53 @@ mod tests {
         assert_eq!(app.target(), Target::new(10).unwrap());
         press(&mut app, &[KeyCode::Char('o')]);
         assert_eq!(app.target(), Goal::Optimal.target());
+    }
+
+    #[test]
+    fn space_in_settings_toggles_the_selected_muscle() {
+        let mut app = onboarded();
+        app.take_dirty();
+        press(&mut app, &[KeyCode::Char('4')]);
+        press(&mut app, &[KeyCode::Char('j'); 14]);
+        assert_eq!(app.settings_muscle, Muscle::Abs);
+        press(&mut app, &[KeyCode::Char(' ')]);
+        assert!(!app.tracker.tracked.is_tracked(Muscle::Abs));
+        assert!(app.take_dirty());
+        press(&mut app, &[KeyCode::Char(' ')]);
+        assert!(app.tracker.tracked.is_tracked(Muscle::Abs));
+        assert!(app.take_dirty());
+    }
+
+    #[test]
+    fn settings_muscle_cursor_stays_in_range() {
+        let mut app = onboarded();
+        press(
+            &mut app,
+            &[KeyCode::Char('4'), KeyCode::Char('k'), KeyCode::Up],
+        );
+        assert_eq!(app.settings_muscle, Muscle::Chest);
+        press(&mut app, &[KeyCode::Down; 20]);
+        assert_eq!(app.settings_muscle, Muscle::Abs);
+    }
+
+    #[test]
+    fn the_last_tracked_muscle_stays_tracked() {
+        let mut app = onboarded();
+        app.take_dirty();
+        app.tracker.tracked = crate::domain::TrackedMuscles::from_untracked(
+            Muscle::ALL
+                .into_iter()
+                .filter(|&muscle| muscle != Muscle::Chest),
+        )
+        .unwrap();
+        app.tab = Tab::Settings;
+        app.settings_muscle = Muscle::Chest;
+        press(&mut app, &[KeyCode::Char(' ')]);
+        assert!(app.tracker.tracked.is_tracked(Muscle::Chest));
+        assert!(!app.take_dirty());
+        let toast = app.toast.as_ref().unwrap();
+        assert_eq!(toast.message, "Keep at least one muscle tracked.");
+        assert_eq!(toast.kind, ToastKind::Info);
     }
 
     #[test]

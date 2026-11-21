@@ -96,6 +96,16 @@ impl Muscle {
             .position(|&muscle| muscle == self)
             .expect("Muscle::ALL lists every variant")
     }
+
+    /// The muscle after this one in display order, staying on the last.
+    pub fn next(self) -> Self {
+        Self::ALL[(self.index() + 1).min(Self::ALL.len() - 1)]
+    }
+
+    /// The muscle before this one in display order, staying on the first.
+    pub fn previous(self) -> Self {
+        Self::ALL[self.index().saturating_sub(1)]
+    }
 }
 
 impl fmt::Display for Muscle {

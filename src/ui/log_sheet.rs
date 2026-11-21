@@ -12,14 +12,17 @@ use ratatui::{
 use super::{
     HitMap,
     theme::Theme,
-    widgets::{Row, centered, fit, row_in, span_areas, status_text, wrapped_row},
+    widgets::{
+        MUSCLE_GRID_HEIGHT, Row, centered, fit, grid_cell, muscle_grid, row_in, span_areas,
+        status_text, wrapped_row,
+    },
 };
 use crate::{
     app::{
         CreateForm, Field, LogSheet, MAX_SETS, MouseTarget, NoteEditor, PickRow, SetCount, Step,
         TextInput,
     },
-    domain::{Category, Exercise, Muscle, Origin, Role, Tracker, Week, fuzzy},
+    domain::{Exercise, Muscle, Origin, Role, Tracker, Week, fuzzy},
 };
 
 const SHEET_WIDTH: u16 = 80;
@@ -498,7 +501,7 @@ fn draw_create(
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Length(1),
-        Constraint::Length(7),
+        Constraint::Length(MUSCLE_GRID_HEIGHT),
         Constraint::Length(1),
         Constraint::Length(2),
         Constraint::Min(0),
@@ -532,35 +535,26 @@ fn draw_create(
         heading,
     );
 
-    let columns = Layout::horizontal([Constraint::Fill(1); 4]).split(grid);
-    for (column, category) in columns.iter().zip(Category::ALL) {
-        let mut lines = vec![Line::styled(
-            category.name().to_uppercase(),
-            theme.category(category),
-        )];
-        for (row, muscle) in (1..).zip(category.muscles()) {
-            hits.add(row_in(*column, row), MouseTarget::CreateMuscle(muscle));
-            let at_cursor = name_focus == Focus::Off && form.cursor == muscle;
-            let (symbol, symbol_style) = match form.role(muscle) {
-                Some(Role::Primary) => ("● ", theme.success()),
-                Some(Role::Secondary) => ("◐ ", theme.accent()),
-                None => ("○ ", theme.dim()),
-            };
-            let name_style = if at_cursor {
-                theme.selected()
-            } else if form.role(muscle).is_some() {
-                theme.text()
+    muscle_grid(
+        frame,
+        grid,
+        hits,
+        theme,
+        MouseTarget::CreateMuscle,
+        |muscle| {
+            let cursor = if name_focus == Focus::Off && form.cursor == muscle {
+                Row::Selected
             } else {
-                theme.dim()
+                Row::Plain
             };
-            lines.push(Line::from(vec![
-                Span::styled(if at_cursor { "▸" } else { " " }, theme.selected()),
-                Span::styled(symbol, symbol_style),
-                Span::styled(muscle.name(), name_style),
-            ]));
-        }
-        frame.render_widget(Paragraph::new(lines), *column);
-    }
+            let (symbol, name_style) = match form.role(muscle) {
+                Some(Role::Primary) => (Span::styled("● ", theme.success()), theme.text()),
+                Some(Role::Secondary) => (Span::styled("◐ ", theme.accent()), theme.text()),
+                None => (Span::styled("○ ", theme.dim()), theme.dim()),
+            };
+            grid_cell(muscle, cursor, symbol, name_style, theme)
+        },
+    );
 
     frame.render_widget(
         Paragraph::new(vec![Line::from(vec![

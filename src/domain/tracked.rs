@@ -24,10 +24,6 @@ impl fmt::Display for LastTracked {
 
 impl std::error::Error for LastTracked {}
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "consumed by later untracked-muscles tasks")
-)]
 impl TrackedMuscles {
     /// Builds the set from the muscles to exclude.
     ///
