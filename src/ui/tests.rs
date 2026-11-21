@@ -15,7 +15,7 @@ use ratatui::{
 use super::{MIN_HEIGHT, MIN_WIDTH, Theme, draw};
 use crate::{
     app::{App, Motion, Tab},
-    domain::{Catalog, Tracker},
+    domain::{Catalog, Muscle, Tracker},
 };
 
 const SIZES: [(u16, u16); 3] = [(MIN_WIDTH, MIN_HEIGHT), (80, 24), (140, 45)];
@@ -276,4 +276,17 @@ fn insights_shows_the_trend_only_when_the_bar_still_fits() {
     let narrow = render(&mut app, MIN_WIDTH, 40);
     assert!(!narrow.contains("8 weeks"), "{narrow}");
     assert!(narrow.contains('│'), "the bar keeps its room:\n{narrow}");
+}
+
+#[test]
+fn home_marks_untracked_muscles_and_leaves_them_out_of_the_count() {
+    let mut app = onboarded();
+    app.tracker.tracked.toggle(Muscle::Abs).unwrap();
+    let screen = render(&mut app, 120, 40);
+    assert!(screen.contains("/14 on target"));
+    assert!(screen.contains("CORE  0 sets  ·  untracked"));
+    // Two columns share a line, so look only at what follows the name.
+    let line = screen.lines().find(|l| l.contains("Abs")).unwrap();
+    let abs = &line[line.find("Abs").unwrap()..];
+    assert!(abs.contains("untracked") && !abs.contains("to go") && !abs.contains("/ "));
 }

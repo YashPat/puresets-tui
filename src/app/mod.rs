@@ -636,7 +636,7 @@ impl App {
             if new == old {
                 continue;
             }
-            if old < goal && goal <= new {
+            if old < goal && goal <= new && self.tracker.tracked.is_tracked(muscle) {
                 self.pulses.retain(|&(w, m, _)| (w, m) != (week, muscle));
                 self.pulses
                     .push((week, muscle, Tween::new(now, PULSE_DURATION)));
@@ -1040,6 +1040,20 @@ mod tests {
         assert!(!app.is_pulsing(Muscle::Chest));
         press(&mut app, &[KeyCode::Char('+')]);
         assert!(!app.is_pulsing(Muscle::Chest), "already past the target");
+    }
+
+    #[test]
+    fn reaching_the_target_on_an_untracked_muscle_does_not_pulse() {
+        let mut app = onboarded();
+        app.tracker.tracked.toggle(Muscle::Abs).unwrap();
+        while app.selected != Muscle::Abs {
+            press(&mut app, &[KeyCode::Down]);
+        }
+        for _ in 0..app.target().sets().halves() / 2 {
+            press(&mut app, &[KeyCode::Char('+')]);
+        }
+        assert_eq!(sets(&app, Muscle::Abs), app.target().sets());
+        assert!(!app.is_pulsing(Muscle::Abs));
     }
 
     #[test]
