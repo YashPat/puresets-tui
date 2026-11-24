@@ -31,7 +31,8 @@ use ratatui::{
 };
 
 use app::{App, Motion, MouseAction, ToastKind};
-use appearance::{Preference, Watcher};
+use appearance::{Appearance, Watcher};
+use domain::ThemeChoice;
 use domain::{Catalog, Muscle, Week};
 use storage::{DATA_ENV, Loaded, SaveError, Storage, Unparseable};
 use ui::{ColorSupport, HitMap, Theme};
@@ -56,10 +57,7 @@ Options:
   -h, --help      Print this help
   -V, --version   Print the version
 
-Environment:
-  PURESETS_THEME  light, dark, or auto (default): auto matches the
-                  terminal's background, else the system appearance
-  NO_COLOR        Turn colour off
+Set NO_COLOR to turn colour off. Pick a theme in Settings.
 
 Press ? inside the app for keyboard shortcuts.";
 
@@ -186,9 +184,9 @@ fn run_interactive(storage: &mut Storage, loaded: Loaded) -> Result<()> {
         );
     }
 
-    // Ask the terminal for its colours before taking over input.
-    let preference = Preference::from_env();
-    let appearance = appearance::detect(preference);
+    // Ask the terminal for its colours, if needed, before taking over input.
+    let mut themes = Themes::new();
+    let theme = themes.pick(app.tracker.theme);
 
     // `init` also installs a panic hook that restores the terminal.
     let mut terminal = ratatui::init();
@@ -200,10 +198,53 @@ fn run_interactive(storage: &mut Storage, loaded: Loaded) -> Result<()> {
         disable_enhancements();
         restore_hook(info);
     }));
-    let result = event_loop(&mut terminal, &mut app, storage, preference, appearance);
+    let result = event_loop(&mut terminal, &mut app, storage, themes, theme);
     disable_enhancements();
     ratatui::restore();
     result
+}
+
+/// Turns the theme picked in Settings into a [`Theme`], asking the screen
+/// whether it is light or dark only once Auto needs it, and again when the
+/// system switches.
+#[derive(Debug)]
+struct Themes {
+    support: ColorSupport,
+    detected: Detected,
+    watcher: Option<Watcher>,
+}
+
+impl Themes {
+    fn new() -> Self {
+        Self {
+            support: ColorSupport::from_env(),
+            detected: Detected::NotAsked,
+            watcher: None,
+        }
+    }
+
+    /// Asks the terminal for its colours when Auto needs a fresh answer, so
+    /// call it only while nothing else is reading input.
+    fn pick(&mut self, choice: ThemeChoice) -> Theme {
+        if choice == ThemeChoice::Auto {
+            let watcher = self.watcher.get_or_insert_with(Watcher::start);
+            if watcher.changed() || self.detected == Detected::NotAsked {
+                self.detected = Detected::Asked(appearance::detect());
+            }
+        }
+        let detected = match self.detected {
+            Detected::NotAsked => None,
+            Detected::Asked(appearance) => appearance,
+        };
+        Theme::new(self.support, choice, detected)
+    }
+}
+
+/// Whether the screen has been asked if it is light or dark, and its answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Detected {
+    NotAsked,
+    Asked(Option<Appearance>),
 }
 
 /// Animations stay off on `dumb` terminals and when the user asks.
@@ -225,12 +266,9 @@ fn event_loop(
     terminal: &mut DefaultTerminal,
     app: &mut App,
     storage: &mut Storage,
-    preference: Preference,
-    appearance: Option<appearance::Appearance>,
+    mut themes: Themes,
+    mut theme: Theme,
 ) -> Result<()> {
-    let support = ColorSupport::from_env();
-    let mut theme = Theme::new(support, appearance);
-    let watcher = Watcher::start(preference);
     let mut unsaved = false;
     let mut hits = HitMap::default();
     let mut redraw = true;
@@ -239,6 +277,11 @@ fn event_loop(
     // must be drawn too, to show where the animation ended.
     let mut moving = false;
     while !app.should_quit() {
+        // Nothing is reading input here, so the terminal can be asked.
+        let next = themes.pick(app.tracker.theme);
+        redraw |= next != theme;
+        theme = next;
+
         // Events that change nothing, such as mouse moves, skip the redraw
         // until the clock is due for one.
         if redraw || moving || app.is_animating() || last_draw.elapsed() >= POLL_INTERVAL {
@@ -267,13 +310,6 @@ fn event_loop(
             }
         }
         app.tick(Instant::now(), jiff::Zoned::now().date());
-
-        // Nothing is reading input here, so the terminal can be asked again.
-        if watcher.changed() {
-            let next = Theme::new(support, appearance::detect(preference));
-            redraw |= next != theme;
-            theme = next;
-        }
 
         // A failed save is retried on every pass until it works. If the file
         // changed on disk, that lasts until it is put back as it was.

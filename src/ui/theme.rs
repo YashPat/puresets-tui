@@ -3,7 +3,7 @@ use ratatui::style::{Color, Modifier, Style};
 use crate::{
     app::ToastKind,
     appearance::Appearance,
-    domain::{Category, ProgressLevel},
+    domain::{Category, ProgressLevel, ThemeChoice},
 };
 
 /// Every style the UI uses, so colour can be switched off in one place.
@@ -126,15 +126,31 @@ impl Theme {
         palette: Palette::Rgb(&DARK),
     };
 
-    /// The richest theme the terminal can show. Full colour needs both
-    /// truecolor and a known appearance; otherwise ANSI colours follow
-    /// whatever the terminal's own theme is.
-    pub fn new(support: ColorSupport, appearance: Option<Appearance>) -> Self {
+    /// The theme for the user's choice, as far as the terminal can show it.
+    /// `detected` is the screen's appearance, used by [`ThemeChoice::Auto`].
+    /// Full colour needs truecolor; without it ANSI colours follow whatever
+    /// the terminal's own theme is.
+    pub fn new(support: ColorSupport, choice: ThemeChoice, detected: Option<Appearance>) -> Self {
+        let appearance = match choice {
+            ThemeChoice::Off => None,
+            ThemeChoice::Auto => detected,
+            ThemeChoice::Light => Some(Appearance::Light),
+            ThemeChoice::Dark => Some(Appearance::Dark),
+        };
         match (support, appearance) {
             (ColorSupport::None, _) => Self::MONO,
             (ColorSupport::TrueColor, Some(Appearance::Light)) => Self::LIGHT,
             (ColorSupport::TrueColor, Some(Appearance::Dark)) => Self::DARK,
             (ColorSupport::Ansi | ColorSupport::TrueColor, _) => Self::COLOR,
+        }
+    }
+
+    /// Which full-colour palette is in use, if either.
+    pub fn appearance(self) -> Option<Appearance> {
+        match self.palette {
+            Palette::Rgb(tones) if *tones == LIGHT => Some(Appearance::Light),
+            Palette::Rgb(_) => Some(Appearance::Dark),
+            Palette::Ansi | Palette::Mono => None,
         }
     }
 
@@ -317,25 +333,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn full_colour_needs_truecolor_and_a_known_appearance() {
+    fn off_keeps_terminal_colours_and_full_colour_needs_truecolor() {
+        use Appearance::{Dark, Light};
+        use ColorSupport::{Ansi, None as NoColor, TrueColor};
         let cases = [
-            (ColorSupport::None, Some(Appearance::Dark), Theme::MONO),
-            (ColorSupport::Ansi, Some(Appearance::Light), Theme::COLOR),
-            (ColorSupport::TrueColor, None, Theme::COLOR),
-            (
-                ColorSupport::TrueColor,
-                Some(Appearance::Light),
-                Theme::LIGHT,
-            ),
-            (ColorSupport::TrueColor, Some(Appearance::Dark), Theme::DARK),
+            (TrueColor, ThemeChoice::Off, Some(Dark), Theme::COLOR),
+            (NoColor, ThemeChoice::Dark, None, Theme::MONO),
+            (Ansi, ThemeChoice::Light, None, Theme::COLOR),
+            (TrueColor, ThemeChoice::Auto, None, Theme::COLOR),
+            (TrueColor, ThemeChoice::Auto, Some(Light), Theme::LIGHT),
+            (TrueColor, ThemeChoice::Auto, Some(Dark), Theme::DARK),
+            (TrueColor, ThemeChoice::Light, Some(Dark), Theme::LIGHT),
+            (TrueColor, ThemeChoice::Dark, None, Theme::DARK),
         ];
-        for (support, appearance, want) in cases {
+        for (support, choice, detected, want) in cases {
             assert_eq!(
-                Theme::new(support, appearance),
+                Theme::new(support, choice, detected),
                 want,
-                "{support:?} with {appearance:?}"
+                "{support:?}, {choice:?}, detected {detected:?}"
             );
         }
+        assert_eq!(Theme::LIGHT.appearance(), Some(Light));
+        assert_eq!(Theme::DARK.appearance(), Some(Dark));
+        assert_eq!(Theme::COLOR.appearance(), None);
     }
 
     #[test]

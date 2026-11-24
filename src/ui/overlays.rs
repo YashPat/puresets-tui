@@ -139,6 +139,7 @@ const HELP: &[HelpSection] = &[
             ("j/k", "scroll / select muscle"),
             ("m / o", "moderate / optimal target"),
             ("space", "track / untrack muscle"),
+            ("t", "change colour theme"),
         ],
     ),
 ];

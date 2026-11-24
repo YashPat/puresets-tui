@@ -11,6 +11,7 @@
 //!   "notes": { "Squat": "Belt from 140" },
 //!   "recentExercises": ["Squat"],
 //!   "untrackedMuscles": ["abs"],
+//!   "theme": "auto",
 //!   "weeklySets": { "2026-W44": { "chest": 3, "triceps": 1.5 } }
 //! }
 //! ```
@@ -31,8 +32,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::domain::{
-    Catalog, ExerciseDraft, LastTracked, Muscle, Origin, Target, TrackedMuscles, Tracker,
-    TrainingLog, Week, WeekSets,
+    Catalog, ExerciseDraft, LastTracked, Muscle, Origin, Target, ThemeChoice, TrackedMuscles,
+    Tracker, TrainingLog, Week, WeekSets,
 };
 
 const FORMAT_VERSION: u32 = 1;
@@ -63,6 +64,9 @@ struct StoredData {
     /// cannot make the whole file unreadable.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     untracked_muscles: Vec<String>,
+    /// Absent means off. Kept a string so an unknown name only warns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    theme: Option<String>,
     #[serde(default)]
     weekly_sets: BTreeMap<Week, WeekSets>,
 }
@@ -305,6 +309,7 @@ fn snapshot(tracker: &Tracker) -> StoredData {
                 _ => None,
             })
             .collect(),
+        theme: (tracker.theme != ThemeChoice::Off).then(|| tracker.theme.name().to_owned()),
         weekly_sets: tracker.log.weeks().clone(),
     }
 }
@@ -339,6 +344,12 @@ fn restore(stored: StoredData, catalog: Catalog) -> Loaded {
     tracker.set_recents(stored.recent_exercises);
     tracker.log = TrainingLog::from_weeks(stored.weekly_sets);
     restore_tracked(&mut tracker, &stored.untracked_muscles, &mut warnings);
+    if let Some(name) = stored.theme {
+        match ThemeChoice::from_name(&name) {
+            Some(choice) => tracker.theme = choice,
+            None => warnings.push(format!("Ignored unknown theme '{name}'.")),
+        }
+    }
     Loaded {
         tracker,
         warnings,
@@ -412,6 +423,34 @@ mod tests {
         );
         assert!(!loaded.tracker.tracked.is_tracked(Muscle::Abs));
         assert!(loaded.warnings.is_empty());
+    }
+
+    #[test]
+    fn theme_round_trips_and_defaults_to_off() {
+        let mut tracker = sample();
+        let json = serde_json::to_value(snapshot(&tracker)).unwrap();
+        assert!(json.get("theme").is_none(), "off is not written");
+        tracker.theme = ThemeChoice::Dark;
+        let json = serde_json::to_value(snapshot(&tracker)).unwrap();
+        assert_eq!(json["theme"], "dark");
+        let loaded = restore(
+            serde_json::from_value(json).unwrap(),
+            Catalog::built_in().unwrap(),
+        );
+        assert_eq!(loaded.tracker.theme, ThemeChoice::Dark);
+
+        let old: StoredData = serde_json::from_str(r#"{ "version": 1 }"#).unwrap();
+        let loaded = restore(old, Catalog::built_in().unwrap());
+        assert_eq!(loaded.tracker.theme, ThemeChoice::Off);
+    }
+
+    #[test]
+    fn unknown_theme_is_off_with_a_warning() {
+        let stored: StoredData =
+            serde_json::from_str(r#"{ "version": 1, "theme": "neon" }"#).unwrap();
+        let loaded = restore(stored, Catalog::built_in().unwrap());
+        assert_eq!(loaded.tracker.theme, ThemeChoice::Off);
+        assert_eq!(loaded.warnings, ["Ignored unknown theme 'neon'."]);
     }
 
     #[test]

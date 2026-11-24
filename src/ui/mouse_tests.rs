@@ -346,6 +346,17 @@ fn clicking_a_muscle_in_settings_toggles_it() {
 }
 
 #[test]
+fn clicking_a_theme_in_settings_picks_it() {
+    let mut app = onboarded();
+    app.tab = Tab::Settings;
+    let (buffer, hits) = frame(&mut app, 80, 24);
+    let dark = find(&buffer, "○ dark", 2).expect("every theme is listed");
+    mouse(&mut app, &hits, dark, MouseAction::Click);
+    assert_eq!(app.tracker.theme, crate::domain::ThemeChoice::Dark);
+    assert!(app.take_dirty(), "the choice is saved");
+}
+
+#[test]
 fn onboarding_goals_are_chosen_by_clicking() {
     let tracker = Tracker::new(Catalog::built_in().expect("bundled catalog parses"));
     let mut app = App::new(

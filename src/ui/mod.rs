@@ -309,6 +309,7 @@ fn footer_hints(app: &App) -> Vec<(&'static str, &'static str)> {
                 ("m", "moderate"),
                 ("o", "optimal"),
                 ("space", "track"),
+                ("t", "theme"),
                 ("j/k", "muscle"),
                 ("?", "help"),
                 ("q", "quit"),

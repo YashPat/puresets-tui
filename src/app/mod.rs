@@ -16,7 +16,7 @@ pub use motion::{Fill, Motion};
 pub use text_input::TextInput;
 
 use crate::domain::{
-    Change, Direction, Goal, Muscle, Period, Sets, Target, Tracker, Week, WeekSets,
+    Change, Direction, Goal, Muscle, Period, Sets, Target, ThemeChoice, Tracker, Week, WeekSets,
 };
 use log_sheet::SheetEvent;
 use motion::{BarMove, Tween};
@@ -85,6 +85,8 @@ pub enum MouseTarget {
     CreateMuscle(Muscle),
     /// A muscle in the Settings grid; a click tracks or untracks it.
     TrackMuscle(Muscle),
+    /// A theme in Settings; a click picks it.
+    Theme(ThemeChoice),
 }
 
 impl MouseTarget {
@@ -383,6 +385,9 @@ impl App {
                 self.settings_muscle = muscle;
                 self.toggle_tracked();
             }
+            (MouseTarget::Theme(choice), MouseAction::Click) if self.tab == Tab::Settings => {
+                self.set_theme(choice);
+            }
             (MouseTarget::Body | MouseTarget::Muscle(_), MouseAction::ScrollUp) => {
                 self.wheel(KeyCode::Up);
             }
@@ -570,7 +575,15 @@ impl App {
                 self.settings_muscle = self.settings_muscle.previous();
             }
             KeyCode::Char(' ') => self.toggle_tracked(),
+            KeyCode::Char('t') => self.set_theme(self.tracker.theme.next()),
             _ => {}
+        }
+    }
+
+    fn set_theme(&mut self, choice: ThemeChoice) {
+        if self.tracker.theme != choice {
+            self.tracker.theme = choice;
+            self.dirty = true;
         }
     }
 
@@ -1002,6 +1015,18 @@ mod tests {
         press(&mut app, &[KeyCode::Char(' ')]);
         assert!(app.tracker.tracked.is_tracked(Muscle::Abs));
         assert!(app.take_dirty());
+    }
+
+    #[test]
+    fn t_in_settings_cycles_the_theme_and_saves_it() {
+        let mut app = onboarded();
+        app.take_dirty();
+        assert_eq!(app.tracker.theme, ThemeChoice::Off, "no theme by default");
+        press(&mut app, &[KeyCode::Char('4'), KeyCode::Char('t')]);
+        assert_eq!(app.tracker.theme, ThemeChoice::Auto);
+        assert!(app.take_dirty());
+        press(&mut app, &[KeyCode::Char('t'); 3]);
+        assert_eq!(app.tracker.theme, ThemeChoice::Off);
     }
 
     #[test]

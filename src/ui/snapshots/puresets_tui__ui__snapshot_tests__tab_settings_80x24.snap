@@ -1,17 +1,16 @@
 ---
 source: src/ui/snapshot_tests.rs
+assertion_line: 113
 expression: "render(&mut app, width, height)"
 ---
  PureSets    1 Home   2 Insights   3 Why   4 Settings         target 10 sets/wk
 
   WEEKLY TARGET
   Sets per muscle   ‹ 10 ›   custom   h/l to change, 4 to 20
-
                     m Moderate  8 sets  Solid growth on a busy schedule. Most…
                     o Optimal  12 sets  More volume for more growth, if you c…
 
   MUSCLES
-  space to track or untrack; untracked muscles still log but skip the target
   PUSH               PULL               LEGS               CORE
   ▸✓ Chest            ✓ Forearms         ✓ Quads            ✓ Abs
    ✓ Triceps          ✓ Biceps           ✓ Glutes
@@ -19,6 +18,8 @@ expression: "render(&mut app, width, height)"
    ✓ Lateral Delts    ✓ Upper Back       ✓ Calves
                       ✓ Lower Back
                       ✓ Rear Delts
+
+  THEME             t  ● off  ○ auto  ○ light  ○ dark   terminal colours
 
   YOUR DATA
   Data file         ~/data.json

@@ -2,7 +2,7 @@
 //!
 //! The terminal's own background is the best answer, since that is what the
 //! colours are drawn on; the operating system's appearance is the fallback
-//! for terminals that won't say. `PURESETS_THEME` overrides both.
+//! for terminals that won't say.
 
 use std::{
     process::Command,
@@ -12,9 +12,6 @@ use std::{
 };
 
 use terminal_colorsaurus::{QueryOptions, ThemeMode};
-
-/// Set to `light` or `dark` to pin the theme; `auto` (or unset) follows the system.
-pub const THEME_ENV: &str = "PURESETS_THEME";
 
 /// How often to check whether the system switched between light and dark.
 const WATCH_INTERVAL: Duration = Duration::from_secs(2);
@@ -29,38 +26,12 @@ pub enum Appearance {
     Dark,
 }
 
-/// What the user asked for in [`THEME_ENV`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Preference {
-    Auto,
-    Fixed(Appearance),
-}
-
-impl Preference {
-    pub fn from_env() -> Self {
-        std::env::var(THEME_ENV).map_or(Self::Auto, |value| Self::parse(&value))
-    }
-
-    /// Anything other than `light` or `dark` means follow the system.
-    fn parse(value: &str) -> Self {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "light" => Self::Fixed(Appearance::Light),
-            "dark" => Self::Fixed(Appearance::Dark),
-            _ => Self::Auto,
-        }
-    }
-}
-
-/// The current appearance: the pinned one, else the terminal's, else the
-/// system's. `None` when nothing could tell.
+/// The terminal's appearance, else the system's; `None` when neither says.
 ///
 /// Asking the terminal reads its reply from the tty, so call this only while
 /// nothing else is reading input.
-pub fn detect(preference: Preference) -> Option<Appearance> {
-    match preference {
-        Preference::Fixed(appearance) => Some(appearance),
-        Preference::Auto => terminal().or_else(system),
-    }
+pub fn detect() -> Option<Appearance> {
+    terminal().or_else(system)
 }
 
 fn terminal() -> Option<Appearance> {
@@ -97,12 +68,9 @@ pub struct Watcher {
 }
 
 impl Watcher {
-    /// Starts watching in the background, unless the theme is pinned or the
-    /// system can't report its appearance.
-    pub fn start(preference: Preference) -> Self {
-        if preference != Preference::Auto {
-            return Self { changes: None };
-        }
+    /// Starts watching in the background, unless the system can't report
+    /// its appearance.
+    pub fn start() -> Self {
         let Some(mut last) = system() else {
             return Self { changes: None };
         };
@@ -138,33 +106,5 @@ impl Watcher {
                 Err(TryRecvError::Empty | TryRecvError::Disconnected) => return changed,
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn theme_variable_pins_light_or_dark() {
-        let cases = [
-            ("light", Preference::Fixed(Appearance::Light)),
-            (" Dark ", Preference::Fixed(Appearance::Dark)),
-            ("auto", Preference::Auto),
-            ("", Preference::Auto),
-            ("solarized", Preference::Auto),
-        ];
-        for (value, want) in cases {
-            assert_eq!(Preference::parse(value), want, "{THEME_ENV}={value:?}");
-        }
-    }
-
-    #[test]
-    fn pinned_appearance_skips_detection() {
-        assert_eq!(
-            detect(Preference::Fixed(Appearance::Dark)),
-            Some(Appearance::Dark),
-            "a pinned theme never asks the terminal"
-        );
     }
 }
