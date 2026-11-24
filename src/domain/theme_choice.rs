@@ -8,10 +8,30 @@ pub enum ThemeChoice {
     Auto,
     Light,
     Dark,
+    /// Hot pink and electric blue on a deep purple night.
+    Neon,
+    /// Pastel chalk on a green-grey blackboard.
+    Chalk,
+    /// Coral and gold on charcoal, like coals in a grate.
+    Ember,
+    /// Seafoam and coral on deep navy.
+    Ocean,
+    /// Raspberry and warm tones on cream: the one light fun theme.
+    Peach,
 }
 
 impl ThemeChoice {
-    pub const ALL: [Self; 4] = [Self::Off, Self::Auto, Self::Light, Self::Dark];
+    pub const ALL: [Self; 9] = [
+        Self::Off,
+        Self::Auto,
+        Self::Light,
+        Self::Dark,
+        Self::Neon,
+        Self::Chalk,
+        Self::Ember,
+        Self::Ocean,
+        Self::Peach,
+    ];
 
     /// The name shown in Settings and stored in the data file.
     pub const fn name(self) -> &'static str {
@@ -20,6 +40,11 @@ impl ThemeChoice {
             Self::Auto => "auto",
             Self::Light => "light",
             Self::Dark => "dark",
+            Self::Neon => "neon",
+            Self::Chalk => "chalk",
+            Self::Ember => "ember",
+            Self::Ocean => "ocean",
+            Self::Peach => "peach",
         }
     }
 
@@ -31,8 +56,17 @@ impl ThemeChoice {
 
     /// The next choice, wrapping from the last back to the first.
     pub fn next(self) -> Self {
+        self.step(1)
+    }
+
+    /// The previous choice, wrapping from the first back to the last.
+    pub fn previous(self) -> Self {
+        self.step(Self::ALL.len() - 1)
+    }
+
+    fn step(self, by: usize) -> Self {
         let index = Self::ALL.iter().position(|&c| c == self).unwrap_or(0);
-        Self::ALL[(index + 1) % Self::ALL.len()]
+        Self::ALL[(index + by) % Self::ALL.len()]
     }
 }
 
@@ -50,16 +84,17 @@ mod tests {
     }
 
     #[test]
-    fn next_cycles_through_every_choice() {
+    fn next_and_previous_cycle_through_every_choice() {
         let mut choice = ThemeChoice::Off;
-        for want in [
-            ThemeChoice::Auto,
-            ThemeChoice::Light,
-            ThemeChoice::Dark,
-            ThemeChoice::Off,
-        ] {
+        for want in ThemeChoice::ALL
+            .into_iter()
+            .skip(1)
+            .chain([ThemeChoice::Off])
+        {
             choice = choice.next();
             assert_eq!(choice, want);
+            assert_eq!(choice.previous().next(), choice);
         }
+        assert_eq!(ThemeChoice::Off.previous(), ThemeChoice::Peach);
     }
 }

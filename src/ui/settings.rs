@@ -132,30 +132,31 @@ fn target_lines(app: &App, width: u16, density: Density, theme: Theme) -> Vec<Li
     lines
 }
 
-/// `THEME  t  ● off  ○ auto  ○ light  ○ dark`, then what is showing.
+/// `THEME  t  ‹ neon  ›  pink and blue on a purple night`: one choice at a
+/// time, since nine don't fit a row. Clicking `‹` steps back; the name or
+/// `›` steps on.
 fn draw_theme(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, theme: Theme) {
     let chosen = app.tracker.theme;
+    let name_width = ThemeChoice::ALL
+        .iter()
+        .map(|choice| choice.name().len())
+        .max()
+        .unwrap_or(0);
     let mut spans = vec![
         Span::styled("THEME", theme.heading()),
         Span::raw(" ".repeat(LABEL_WIDTH - "THEME".len())),
         Span::styled("t ", theme.key()),
+        Span::styled(" ‹ ", theme.key()),
+        Span::styled(format!("{:<name_width$}", chosen.name()), theme.selected()),
+        Span::styled(" › ", theme.key()),
     ];
-    let first_option = spans.len();
-    for choice in ThemeChoice::ALL {
-        spans.push(if choice == chosen {
-            Span::styled(format!(" ● {} ", choice.name()), theme.selected())
-        } else {
-            Span::styled(format!(" ○ {} ", choice.name()), theme.dim())
-        });
-    }
     let used: usize = spans.iter().map(Span::width).sum();
     let room = usize::from(area.width).saturating_sub(used + 2);
     let note = fit(theme_note(chosen, theme), room);
     spans.push(Span::styled(format!("  {}", note.trim_end()), theme.dim()));
     let areas = span_areas(area, &spans);
-    for (choice, option) in ThemeChoice::ALL.into_iter().zip(&areas[first_option..]) {
-        hits.add(*option, MouseTarget::Theme(choice));
-    }
+    hits.add(areas[3], MouseTarget::Theme(chosen.previous()));
+    hits.add(areas[4].union(areas[5]), MouseTarget::Theme(chosen.next()));
     frame.render_widget(Line::from(spans), area);
 }
 
@@ -164,10 +165,16 @@ fn theme_note(chosen: ThemeChoice, theme: Theme) -> &'static str {
     match (chosen, theme.appearance()) {
         (ThemeChoice::Off, _) => "terminal colours",
         (_, _) if !theme.has_color() => "colour is off",
+        (_, None) => "needs truecolor",
         (ThemeChoice::Auto, Some(Appearance::Light)) => "now light",
         (ThemeChoice::Auto, Some(Appearance::Dark)) => "now dark",
-        (ThemeChoice::Light | ThemeChoice::Dark, Some(_)) => "",
-        (_, None) => "needs truecolor",
+        (ThemeChoice::Light, _) => "bright and crisp",
+        (ThemeChoice::Dark, _) => "easy on the eyes",
+        (ThemeChoice::Neon, _) => "pink and blue on a purple night",
+        (ThemeChoice::Chalk, _) => "pastel chalk on a blackboard",
+        (ThemeChoice::Ember, _) => "coral and gold on charcoal",
+        (ThemeChoice::Ocean, _) => "seafoam on deep navy",
+        (ThemeChoice::Peach, _) => "raspberry on cream",
     }
 }
 

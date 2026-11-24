@@ -10,10 +10,11 @@ use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
 };
 
-use super::{Theme, draw};
+use super::{ColorSupport, Theme, draw};
 use crate::{
     app::{App, Tab},
-    domain::{Catalog, ExerciseDraft, Muscle, Target, TrackedMuscles, Tracker, Week},
+    appearance::Appearance,
+    domain::{Catalog, ExerciseDraft, Muscle, Target, ThemeChoice, TrackedMuscles, Tracker, Week},
 };
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 40)];
@@ -210,7 +211,11 @@ fn log_sheet_confirm_delete() {
 /// own background through a gap.
 #[test]
 fn full_colour_themes_paint_every_cell() {
-    for theme in [Theme::LIGHT, Theme::DARK] {
+    let themes = ThemeChoice::ALL
+        .into_iter()
+        .map(|choice| Theme::new(ColorSupport::TrueColor, choice, Some(Appearance::Dark)))
+        .filter(|theme| theme.appearance().is_some());
+    for theme in themes {
         for tab in Tab::ALL {
             let mut app = seeded_app();
             app.tab = tab;

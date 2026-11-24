@@ -346,14 +346,20 @@ fn clicking_a_muscle_in_settings_toggles_it() {
 }
 
 #[test]
-fn clicking_a_theme_in_settings_picks_it() {
+fn clicking_the_theme_arrows_in_settings_steps_through_themes() {
+    use crate::domain::ThemeChoice;
     let mut app = onboarded();
     app.tab = Tab::Settings;
     let (buffer, hits) = frame(&mut app, 80, 24);
-    let dark = find(&buffer, "○ dark", 2).expect("every theme is listed");
-    mouse(&mut app, &hits, dark, MouseAction::Click);
-    assert_eq!(app.tracker.theme, crate::domain::ThemeChoice::Dark);
+    let back = find(&buffer, "‹ off", 2).expect("the theme row shows the choice");
+    mouse(&mut app, &hits, back, MouseAction::Click);
+    assert_eq!(app.tracker.theme, ThemeChoice::Peach);
     assert!(app.take_dirty(), "the choice is saved");
+
+    let (buffer, hits) = frame(&mut app, 80, 24);
+    let on = find(&buffer, "›", back.y).expect("the theme row has a forward arrow");
+    mouse(&mut app, &hits, on, MouseAction::Click);
+    assert_eq!(app.tracker.theme, ThemeChoice::Off);
 }
 
 #[test]

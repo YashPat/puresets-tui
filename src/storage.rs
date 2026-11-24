@@ -447,10 +447,10 @@ mod tests {
     #[test]
     fn unknown_theme_is_off_with_a_warning() {
         let stored: StoredData =
-            serde_json::from_str(r#"{ "version": 1, "theme": "neon" }"#).unwrap();
+            serde_json::from_str(r#"{ "version": 1, "theme": "solarized" }"#).unwrap();
         let loaded = restore(stored, Catalog::built_in().unwrap());
         assert_eq!(loaded.tracker.theme, ThemeChoice::Off);
-        assert_eq!(loaded.warnings, ["Ignored unknown theme 'neon'."]);
+        assert_eq!(loaded.warnings, ["Ignored unknown theme 'solarized'."]);
     }
 
     #[test]

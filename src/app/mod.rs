@@ -576,6 +576,7 @@ impl App {
             }
             KeyCode::Char(' ') => self.toggle_tracked(),
             KeyCode::Char('t') => self.set_theme(self.tracker.theme.next()),
+            KeyCode::Char('T') => self.set_theme(self.tracker.theme.previous()),
             _ => {}
         }
     }
@@ -1025,7 +1026,9 @@ mod tests {
         press(&mut app, &[KeyCode::Char('4'), KeyCode::Char('t')]);
         assert_eq!(app.tracker.theme, ThemeChoice::Auto);
         assert!(app.take_dirty());
-        press(&mut app, &[KeyCode::Char('t'); 3]);
+        press(&mut app, &[KeyCode::Char('T'); 2]);
+        assert_eq!(app.tracker.theme, ThemeChoice::Peach, "T goes back");
+        press(&mut app, &[KeyCode::Char('t')]);
         assert_eq!(app.tracker.theme, ThemeChoice::Off);
     }
 
