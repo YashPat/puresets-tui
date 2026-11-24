@@ -18,7 +18,7 @@ use ratatui::{
     widgets::Paragraph,
 };
 
-pub use theme::Theme;
+pub use theme::{ColorSupport, Theme};
 
 use crate::app::{App, Field, MouseTarget, Overlay, Step, Tab};
 use widgets::key_hints;

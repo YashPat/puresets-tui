@@ -2,47 +2,168 @@ use ratatui::style::{Color, Modifier, Style};
 
 use crate::{
     app::ToastKind,
+    appearance::Appearance,
     domain::{Category, ProgressLevel},
 };
 
 /// Every style the UI uses, so colour can be switched off in one place.
 ///
-/// Colours are the 16 ANSI ones, which the user's terminal theme maps to
-/// shades that read well on its own background.
+/// On truecolor terminals the light and dark palettes use Apple's system
+/// colours, like the iOS app, in the shade that reads on that background.
+/// Elsewhere the 16 ANSI colours stand in, which the terminal's own theme
+/// maps to shades that suit its background.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
-    color: Palette,
+    palette: Palette,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Palette {
     Ansi,
     Mono,
+    Rgb(&'static Tones),
 }
 
-impl Theme {
-    pub const COLOR: Self = Self {
-        color: Palette::Ansi,
-    };
-    pub const MONO: Self = Self {
-        color: Palette::Mono,
-    };
+/// How many colours the terminal can show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorSupport {
+    /// `NO_COLOR` is set or the terminal is `dumb`.
+    None,
+    Ansi,
+    TrueColor,
+}
 
-    /// Colour unless `NO_COLOR` is set or the terminal is `dumb`.
+impl ColorSupport {
     pub fn from_env() -> Self {
         let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
         let dumb = std::env::var("TERM").is_ok_and(|term| term == "dumb");
+        let truecolor = std::env::var("COLORTERM")
+            .is_ok_and(|value| value.eq_ignore_ascii_case("truecolor") || value == "24bit");
         if no_color || dumb {
-            Self::MONO
+            Self::None
+        } else if truecolor {
+            Self::TrueColor
         } else {
-            Self::COLOR
+            Self::Ansi
+        }
+    }
+}
+
+/// The hues the UI picks from. Each palette maps them to its own shades.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hue {
+    Blue,
+    Green,
+    Red,
+    Orange,
+    Cyan,
+    Purple,
+}
+
+/// One full-colour palette, tuned for a light or a dark background.
+#[derive(Debug, PartialEq, Eq)]
+struct Tones {
+    blue: Color,
+    green: Color,
+    red: Color,
+    orange: Color,
+    cyan: Color,
+    purple: Color,
+    /// Secondary text: labels, hints, units.
+    secondary: Color,
+    /// The unfilled part of a progress bar.
+    track: Color,
+    border: Color,
+    /// The current tab's background, and the text drawn on it.
+    pill: Color,
+    on_pill: Color,
+}
+
+/// Apple's accessible light-mode shades: darker than the defaults so text
+/// stays readable on white and cream backgrounds.
+static LIGHT: Tones = Tones {
+    blue: Color::Rgb(0x00, 0x5C, 0xD6),
+    green: Color::Rgb(0x24, 0x8A, 0x3D),
+    red: Color::Rgb(0xD7, 0x00, 0x15),
+    orange: Color::Rgb(0xC9, 0x34, 0x00),
+    cyan: Color::Rgb(0x00, 0x71, 0xA4),
+    purple: Color::Rgb(0x89, 0x44, 0xAB),
+    secondary: Color::Rgb(0x6E, 0x6E, 0x73),
+    track: Color::Rgb(0xC7, 0xC7, 0xCC),
+    border: Color::Rgb(0xAE, 0xAE, 0xB2),
+    pill: Color::Rgb(0x00, 0x5C, 0xD6),
+    on_pill: Color::Rgb(0xFF, 0xFF, 0xFF),
+};
+
+/// Apple's dark-mode shades, lifted where the default is hard to read as text.
+static DARK: Tones = Tones {
+    blue: Color::Rgb(0x40, 0x9C, 0xFF),
+    green: Color::Rgb(0x30, 0xD1, 0x58),
+    red: Color::Rgb(0xFF, 0x69, 0x61),
+    orange: Color::Rgb(0xFF, 0x9F, 0x0A),
+    cyan: Color::Rgb(0x64, 0xD2, 0xFF),
+    purple: Color::Rgb(0xCD, 0x7B, 0xF6),
+    secondary: Color::Rgb(0x98, 0x98, 0x9D),
+    track: Color::Rgb(0x48, 0x48, 0x4A),
+    border: Color::Rgb(0x63, 0x63, 0x66),
+    // The default system blue: deep enough for white text, which the
+    // lifted text blue above is not.
+    pill: Color::Rgb(0x0A, 0x84, 0xFF),
+    on_pill: Color::Rgb(0xFF, 0xFF, 0xFF),
+};
+
+impl Theme {
+    pub const COLOR: Self = Self {
+        palette: Palette::Ansi,
+    };
+    pub const MONO: Self = Self {
+        palette: Palette::Mono,
+    };
+    pub const LIGHT: Self = Self {
+        palette: Palette::Rgb(&LIGHT),
+    };
+    pub const DARK: Self = Self {
+        palette: Palette::Rgb(&DARK),
+    };
+
+    /// The richest theme the terminal can show. Full colour needs both
+    /// truecolor and a known appearance; otherwise ANSI colours follow
+    /// whatever the terminal's own theme is.
+    pub fn new(support: ColorSupport, appearance: Option<Appearance>) -> Self {
+        match (support, appearance) {
+            (ColorSupport::None, _) => Self::MONO,
+            (ColorSupport::TrueColor, Some(Appearance::Light)) => Self::LIGHT,
+            (ColorSupport::TrueColor, Some(Appearance::Dark)) => Self::DARK,
+            (ColorSupport::Ansi | ColorSupport::TrueColor, _) => Self::COLOR,
         }
     }
 
-    fn fg(self, color: Color) -> Style {
-        match self.color {
-            Palette::Ansi => Style::new().fg(color),
-            Palette::Mono => Style::new(),
+    fn color(self, hue: Hue) -> Option<Color> {
+        match self.palette {
+            Palette::Mono => None,
+            Palette::Ansi => Some(match hue {
+                Hue::Blue => Color::Blue,
+                Hue::Green => Color::Green,
+                Hue::Red => Color::Red,
+                Hue::Orange => Color::Yellow,
+                Hue::Cyan => Color::Cyan,
+                Hue::Purple => Color::Magenta,
+            }),
+            Palette::Rgb(tones) => Some(match hue {
+                Hue::Blue => tones.blue,
+                Hue::Green => tones.green,
+                Hue::Red => tones.red,
+                Hue::Orange => tones.orange,
+                Hue::Cyan => tones.cyan,
+                Hue::Purple => tones.purple,
+            }),
+        }
+    }
+
+    fn fg(self, hue: Hue) -> Style {
+        match self.color(hue) {
+            Some(color) => Style::new().fg(color),
+            None => Style::new(),
         }
     }
 
@@ -54,14 +175,22 @@ impl Theme {
         Style::new()
     }
 
-    /// Faded default foreground. Not `DarkGray` (ANSI bright black): many dark
-    /// themes map it to black or to the background, which hides the text.
-    #[expect(
-        clippy::unused_self,
-        reason = "every style is a method, so call sites read alike"
-    )]
+    /// Faded default foreground. With ANSI colours this is the dim attribute,
+    /// not `DarkGray` (ANSI bright black): many dark themes map it to black or
+    /// to the background, which hides the text.
     pub fn dim(self) -> Style {
-        Style::new().add_modifier(Modifier::DIM)
+        match self.palette {
+            Palette::Rgb(tones) => Style::new().fg(tones.secondary),
+            Palette::Ansi | Palette::Mono => Style::new().add_modifier(Modifier::DIM),
+        }
+    }
+
+    /// The unfilled part of a progress bar: quieter than secondary text.
+    pub fn track(self) -> Style {
+        match self.palette {
+            Palette::Rgb(tones) => Style::new().fg(tones.track),
+            Palette::Ansi | Palette::Mono => self.dim(),
+        }
     }
 
     #[expect(
@@ -73,7 +202,7 @@ impl Theme {
     }
 
     pub fn accent(self) -> Style {
-        self.fg(Color::Blue).add_modifier(Modifier::BOLD)
+        self.fg(Hue::Blue).add_modifier(Modifier::BOLD)
     }
 
     pub fn heading(self) -> Style {
@@ -81,22 +210,25 @@ impl Theme {
     }
 
     pub fn key(self) -> Style {
-        self.fg(Color::Blue).add_modifier(Modifier::BOLD)
+        self.fg(Hue::Blue).add_modifier(Modifier::BOLD)
     }
 
     pub fn border(self) -> Style {
-        self.dim()
+        match self.palette {
+            Palette::Rgb(tones) => Style::new().fg(tones.border),
+            Palette::Ansi | Palette::Mono => self.dim(),
+        }
     }
 
     pub fn focus_border(self) -> Style {
-        self.fg(Color::Blue)
+        self.fg(Hue::Blue)
     }
 
     /// The highlighted row of a list.
     pub fn selected(self) -> Style {
-        match self.color {
-            Palette::Ansi => Style::new().fg(Color::Blue).add_modifier(Modifier::BOLD),
+        match self.palette {
             Palette::Mono => Style::new().add_modifier(Modifier::REVERSED),
+            Palette::Ansi | Palette::Rgb(_) => self.fg(Hue::Blue).add_modifier(Modifier::BOLD),
         }
     }
 
@@ -110,12 +242,14 @@ impl Theme {
         Style::new().add_modifier(Modifier::UNDERLINED)
     }
 
-    #[expect(
-        clippy::unused_self,
-        reason = "every style is a method, so call sites read alike"
-    )]
+    /// The current tab: a filled accent pill in full colour, reversed video
+    /// otherwise.
     pub fn tab_active(self) -> Style {
-        Style::new().add_modifier(Modifier::BOLD | Modifier::REVERSED)
+        let style = Style::new().add_modifier(Modifier::BOLD);
+        match self.palette {
+            Palette::Rgb(tones) => style.fg(tones.on_pill).bg(tones.pill),
+            Palette::Ansi | Palette::Mono => style.add_modifier(Modifier::REVERSED),
+        }
     }
 
     /// Letters of a name that matched the search. Bold and underlined read
@@ -129,7 +263,7 @@ impl Theme {
     }
 
     pub fn success(self) -> Style {
-        self.fg(Color::Green)
+        self.fg(Hue::Green)
     }
 
     /// A brief flash on a row that just reached its target. Reversed video
@@ -140,7 +274,7 @@ impl Theme {
     }
 
     pub fn error(self) -> Style {
-        self.fg(Color::Red).add_modifier(Modifier::BOLD)
+        self.fg(Hue::Red).add_modifier(Modifier::BOLD)
     }
 
     pub fn toast(self, kind: ToastKind) -> Style {
@@ -152,28 +286,64 @@ impl Theme {
     }
 
     pub fn category(self, category: Category) -> Style {
-        let color = match category {
-            Category::Push => Color::Cyan,
-            Category::Pull => Color::Yellow,
-            Category::Legs => Color::Magenta,
-            Category::Core => Color::Blue,
+        let hue = match category {
+            Category::Push => Hue::Cyan,
+            Category::Pull => Hue::Orange,
+            Category::Legs => Hue::Purple,
+            Category::Core => Hue::Blue,
         };
-        self.fg(color).add_modifier(Modifier::BOLD)
+        self.fg(hue).add_modifier(Modifier::BOLD)
     }
 
     /// Whether colour alone can tell levels apart; without it, glyphs must.
     pub fn has_color(self) -> bool {
-        self.color == Palette::Ansi
+        self.palette != Palette::Mono
     }
 
     /// Progress colours follow the iOS app: red, orange, then on-target hues.
     pub fn level(self, level: ProgressLevel) -> Style {
         self.fg(match level {
-            ProgressLevel::Low => Color::Red,
-            ProgressLevel::Medium => Color::Yellow,
-            ProgressLevel::Good => Color::Green,
-            ProgressLevel::Excellent => Color::Cyan,
-            ProgressLevel::Overkill => Color::Magenta,
+            ProgressLevel::Low => Hue::Red,
+            ProgressLevel::Medium => Hue::Orange,
+            ProgressLevel::Good => Hue::Green,
+            ProgressLevel::Excellent => Hue::Cyan,
+            ProgressLevel::Overkill => Hue::Purple,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_colour_needs_truecolor_and_a_known_appearance() {
+        let cases = [
+            (ColorSupport::None, Some(Appearance::Dark), Theme::MONO),
+            (ColorSupport::Ansi, Some(Appearance::Light), Theme::COLOR),
+            (ColorSupport::TrueColor, None, Theme::COLOR),
+            (
+                ColorSupport::TrueColor,
+                Some(Appearance::Light),
+                Theme::LIGHT,
+            ),
+            (ColorSupport::TrueColor, Some(Appearance::Dark), Theme::DARK),
+        ];
+        for (support, appearance, want) in cases {
+            assert_eq!(
+                Theme::new(support, appearance),
+                want,
+                "{support:?} with {appearance:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn light_and_dark_shade_the_same_hue_differently() {
+        assert_ne!(
+            Theme::LIGHT.level(ProgressLevel::Low),
+            Theme::DARK.level(ProgressLevel::Low),
+            "each palette suits its own background"
+        );
     }
 }

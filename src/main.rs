@@ -1,6 +1,7 @@
 //! `PureSets` in the terminal: track weekly hard sets per muscle group.
 
 mod app;
+mod appearance;
 mod domain;
 mod storage;
 mod ui;
@@ -30,9 +31,10 @@ use ratatui::{
 };
 
 use app::{App, Motion, MouseAction, ToastKind};
+use appearance::{Preference, Watcher};
 use domain::{Catalog, Muscle, Week};
 use storage::{DATA_ENV, Loaded, SaveError, Storage, Unparseable};
-use ui::{HitMap, Theme};
+use ui::{ColorSupport, HitMap, Theme};
 
 /// How long to wait for input before refreshing the clock and toasts.
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -53,6 +55,11 @@ Options:
   --summary       Print this week's sets as plain text and exit
   -h, --help      Print this help
   -V, --version   Print the version
+
+Environment:
+  PURESETS_THEME  light, dark, or auto (default): auto matches the
+                  terminal's background, else the system appearance
+  NO_COLOR        Turn colour off
 
 Press ? inside the app for keyboard shortcuts.";
 
@@ -179,6 +186,10 @@ fn run_interactive(storage: &mut Storage, loaded: Loaded) -> Result<()> {
         );
     }
 
+    // Ask the terminal for its colours before taking over input.
+    let preference = Preference::from_env();
+    let appearance = appearance::detect(preference);
+
     // `init` also installs a panic hook that restores the terminal.
     let mut terminal = ratatui::init();
     // Paste and mouse are enhancements: without them, pasted text arrives as
@@ -189,7 +200,7 @@ fn run_interactive(storage: &mut Storage, loaded: Loaded) -> Result<()> {
         disable_enhancements();
         restore_hook(info);
     }));
-    let result = event_loop(&mut terminal, &mut app, storage);
+    let result = event_loop(&mut terminal, &mut app, storage, preference, appearance);
     disable_enhancements();
     ratatui::restore();
     result
@@ -210,8 +221,16 @@ fn disable_enhancements() {
     let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
 }
 
-fn event_loop(terminal: &mut DefaultTerminal, app: &mut App, storage: &mut Storage) -> Result<()> {
-    let theme = Theme::from_env();
+fn event_loop(
+    terminal: &mut DefaultTerminal,
+    app: &mut App,
+    storage: &mut Storage,
+    preference: Preference,
+    appearance: Option<appearance::Appearance>,
+) -> Result<()> {
+    let support = ColorSupport::from_env();
+    let mut theme = Theme::new(support, appearance);
+    let watcher = Watcher::start(preference);
     let mut unsaved = false;
     let mut hits = HitMap::default();
     let mut redraw = true;
@@ -248,6 +267,13 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App, storage: &mut Stora
             }
         }
         app.tick(Instant::now(), jiff::Zoned::now().date());
+
+        // Nothing is reading input here, so the terminal can be asked again.
+        if watcher.changed() {
+            let next = Theme::new(support, appearance::detect(preference));
+            redraw |= next != theme;
+            theme = next;
+        }
 
         // A failed save is retried on every pass until it works. If the file
         // changed on disk, that lasts until it is put back as it was.

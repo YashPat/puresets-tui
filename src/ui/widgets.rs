@@ -71,7 +71,7 @@ pub fn fill_bar(
     let cells_per_set = if available >= segments * 2 { 2 } else { 1 };
     let per_cell = Fill::PER_SET / cells_per_set;
     let filled_style = theme.level(level);
-    let empty = theme.dim();
+    let empty = theme.track();
 
     // Adjacent cells with the same style share a span.
     let mut spans = Vec::new();
