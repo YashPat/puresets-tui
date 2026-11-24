@@ -54,6 +54,7 @@ impl HitMap {
 pub fn draw(frame: &mut Frame<'_>, app: &mut App, theme: Theme) -> HitMap {
     let mut hits = HitMap::default();
     let area = frame.area();
+    frame.buffer_mut().set_style(area, theme.base());
     if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
         draw_too_small(frame, area, theme);
         return hits;

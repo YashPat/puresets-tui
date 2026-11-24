@@ -8,10 +8,10 @@ use crate::{
 
 /// Every style the UI uses, so colour can be switched off in one place.
 ///
-/// On truecolor terminals the light and dark palettes use Apple's system
-/// colours, like the iOS app, in the shade that reads on that background.
-/// Elsewhere the 16 ANSI colours stand in, which the terminal's own theme
-/// maps to shades that suit its background.
+/// On truecolor terminals the light and dark palettes paint their own
+/// background and use Apple's system colours, like the iOS app, in the shade
+/// that reads on it. Elsewhere the 16 ANSI colours stand in on the terminal's
+/// own background, which its theme maps to shades that suit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     palette: Palette,
@@ -63,6 +63,11 @@ enum Hue {
 /// One full-colour palette, tuned for a light or a dark background.
 #[derive(Debug, PartialEq, Eq)]
 struct Tones {
+    /// The screen behind everything, and the text on it.
+    background: Color,
+    text: Color,
+    /// Sheets and dialogs, raised a step off the background.
+    surface: Color,
     blue: Color,
     green: Color,
     red: Color,
@@ -82,6 +87,9 @@ struct Tones {
 /// Apple's accessible light-mode shades: darker than the defaults so text
 /// stays readable on white and cream backgrounds.
 static LIGHT: Tones = Tones {
+    background: Color::Rgb(0xF2, 0xF2, 0xF7),
+    text: Color::Rgb(0x1C, 0x1C, 0x1E),
+    surface: Color::Rgb(0xFF, 0xFF, 0xFF),
     blue: Color::Rgb(0x00, 0x5C, 0xD6),
     green: Color::Rgb(0x24, 0x8A, 0x3D),
     red: Color::Rgb(0xD7, 0x00, 0x15),
@@ -97,6 +105,9 @@ static LIGHT: Tones = Tones {
 
 /// Apple's dark-mode shades, lifted where the default is hard to read as text.
 static DARK: Tones = Tones {
+    background: Color::Rgb(0x1C, 0x1C, 0x1E),
+    text: Color::Rgb(0xF2, 0xF2, 0xF7),
+    surface: Color::Rgb(0x2C, 0x2C, 0x2E),
     blue: Color::Rgb(0x40, 0x9C, 0xFF),
     green: Color::Rgb(0x30, 0xD1, 0x58),
     red: Color::Rgb(0xFF, 0x69, 0x61),
@@ -180,6 +191,23 @@ impl Theme {
         match self.color(hue) {
             Some(color) => Style::new().fg(color),
             None => Style::new(),
+        }
+    }
+
+    /// Laid over the whole screen first: the palette's background and text
+    /// colour, or nothing, leaving the terminal's own.
+    pub fn base(self) -> Style {
+        match self.palette {
+            Palette::Rgb(tones) => Style::new().fg(tones.text).bg(tones.background),
+            Palette::Ansi | Palette::Mono => Style::new(),
+        }
+    }
+
+    /// The inside of a sheet or dialog.
+    pub fn surface(self) -> Style {
+        match self.palette {
+            Palette::Rgb(tones) => Style::new().fg(tones.text).bg(tones.surface),
+            Palette::Ansi | Palette::Mono => Style::new(),
         }
     }
 
@@ -356,6 +384,17 @@ mod tests {
         assert_eq!(Theme::LIGHT.appearance(), Some(Light));
         assert_eq!(Theme::DARK.appearance(), Some(Dark));
         assert_eq!(Theme::COLOR.appearance(), None);
+    }
+
+    #[test]
+    fn only_full_colour_paints_a_background() {
+        assert_eq!(
+            Theme::COLOR.base(),
+            Style::new(),
+            "off keeps the terminal's"
+        );
+        assert_eq!(Theme::MONO.base(), Style::new());
+        assert_ne!(Theme::LIGHT.base().bg, Theme::DARK.base().bg);
     }
 
     #[test]

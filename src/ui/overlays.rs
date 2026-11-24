@@ -25,6 +25,7 @@ fn modal(
     let rect = centered(area, width, height);
     hits.add(rect, MouseTarget::Modal);
     let block = Block::new()
+        .style(theme.surface())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.focus_border())

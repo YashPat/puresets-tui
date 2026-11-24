@@ -51,6 +51,7 @@ pub fn draw(
         Step::ConfirmDelete { .. } => " Delete exercise ",
     };
     let block = Block::new()
+        .style(theme.surface())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.focus_border())
