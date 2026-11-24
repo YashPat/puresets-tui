@@ -662,14 +662,15 @@ impl App {
             return;
         }
         let now = self.now;
-        let goal = self.target().sets();
         for muscle in Muscle::ALL {
             let old = before.get(&muscle).copied().unwrap_or_default();
             let new = self.tracker.log.sets(week, muscle);
             if new == old {
                 continue;
             }
-            if old < goal && goal <= new && self.tracker.tracked.is_tracked(muscle) {
+            let reached = !self.tracker.standing_for(muscle, old).is_met()
+                && self.tracker.standing(week, muscle).is_met();
+            if reached {
                 self.pulses.retain(|&(w, m, _)| (w, m) != (week, muscle));
                 self.pulses
                     .push((week, muscle, Tween::new(now, PULSE_DURATION)));

@@ -14,7 +14,7 @@ use ratatui::{
 use super::{
     HitMap,
     theme::Theme,
-    widgets::{fit, set_bar, set_bar_width, span_areas, sparkline, status_text},
+    widgets::{fit, set_bar, set_bar_width, span_areas, sparkline},
 };
 use crate::{
     app::{App, MouseTarget},
@@ -247,7 +247,8 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
         lines.push(Line::raw(""));
     }
     for (muscle, sets) in insights.ranked() {
-        let tracked = app.tracker.tracked.is_tracked(muscle);
+        let standing = app.tracker.standing_for(muscle, sets);
+        let tracked = standing.is_tracked();
         let name_style = if tracked { theme.text() } else { theme.dim() };
         let mut spans = vec![Span::styled(fit(muscle.name(), NAME), name_style)];
         if show_trend {
@@ -281,17 +282,12 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
             theme.bold()
         };
         spans.push(Span::styled(format!(" {sets:>4} "), count_style));
-        if !tracked {
-            spans.push(Span::styled("untracked", theme.dim()));
-            lines.push(Line::from(spans));
-            continue;
-        }
-        let status_style = if sets >= target.sets() {
+        let status_style = if standing.is_met() {
             theme.success()
         } else {
             theme.dim()
         };
-        spans.push(Span::styled(status_text(sets, target), status_style));
+        spans.push(Span::styled(standing.to_string(), status_style));
         lines.push(Line::from(spans));
     }
     frame.render_widget(Paragraph::new(lines), area);

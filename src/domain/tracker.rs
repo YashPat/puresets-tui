@@ -1,4 +1,7 @@
-use super::{Catalog, Credit, Exercise, Target, ThemeChoice, TrackedMuscles, TrainingLog, Week};
+use super::{
+    Catalog, Credit, Exercise, Muscle, Sets, Standing, Tally, Target, ThemeChoice, TrackedMuscles,
+    TrainingLog, Week,
+};
 
 /// How many recently logged exercises are offered first in the log sheet.
 pub const RECENT_LIMIT: usize = 8;
@@ -34,6 +37,26 @@ impl Tracker {
     /// The target in effect, falling back to the default before onboarding.
     pub fn target_or_default(&self) -> Target {
         self.target.unwrap_or_default()
+    }
+
+    /// Where `muscle` stands in `week`, from the sets logged there.
+    pub fn standing(&self, week: Week, muscle: Muscle) -> Standing {
+        self.standing_for(muscle, self.log.sets(week, muscle))
+    }
+
+    /// Where `muscle` would stand with `sets` in a week: an average, a
+    /// preview of a log, or the count before a change.
+    pub fn standing_for(&self, muscle: Muscle, sets: Sets) -> Standing {
+        Standing::new(muscle, sets, self.target_or_default(), &self.tracked)
+    }
+
+    /// Totals and on-target counts for `muscles` in `week`.
+    pub fn tally(&self, week: Week, muscles: impl IntoIterator<Item = Muscle>) -> Tally {
+        let mut tally = Tally::default();
+        for muscle in muscles {
+            tally.add(self.log.sets(week, muscle), self.standing(week, muscle));
+        }
+        tally
     }
 
     /// Logs `count` sets of the named exercise, returning what each muscle earned.
@@ -84,7 +107,56 @@ impl Tracker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Muscle, Sets};
+    use crate::domain::{Category, Change};
+
+    #[test]
+    fn standing_follows_tracking_and_target() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        tracker.target = Some(Target::new(8).unwrap());
+        tracker
+            .log
+            .adjust(week, Muscle::Chest, Change::Add(Sets::whole(8)));
+        tracker
+            .log
+            .adjust(week, Muscle::Abs, Change::Add(Sets::whole(20)));
+        tracker.tracked.toggle(Muscle::Abs).unwrap();
+
+        assert_eq!(tracker.standing(week, Muscle::Chest), Standing::OnTarget);
+        assert_eq!(
+            tracker.standing(week, Muscle::Triceps),
+            Standing::Below {
+                to_go: Sets::whole(8)
+            }
+        );
+        assert_eq!(tracker.standing(week, Muscle::Abs), Standing::Untracked);
+        assert_eq!(
+            tracker.standing_for(Muscle::Chest, Sets::whole(9)),
+            Standing::Over { by: Sets::ONE }
+        );
+    }
+
+    #[test]
+    fn tally_skips_untracked_muscles_but_counts_their_sets() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        tracker.target = Some(Target::new(8).unwrap());
+        tracker
+            .log
+            .adjust(week, Muscle::Chest, Change::Add(Sets::whole(8)));
+        tracker
+            .log
+            .adjust(week, Muscle::Abs, Change::Add(Sets::whole(20)));
+        tracker.tracked.toggle(Muscle::Abs).unwrap();
+
+        let all = tracker.tally(week, Muscle::ALL);
+        assert_eq!(all.total, tracker.log.week_total(week));
+        assert_eq!((all.on_target, all.tracked), (1, 14));
+
+        let core = tracker.tally(week, Category::Core.muscles());
+        assert_eq!(core.total, Sets::whole(20));
+        assert_eq!(core.on_target, 0);
+    }
 
     #[test]
     fn logging_updates_recents() {

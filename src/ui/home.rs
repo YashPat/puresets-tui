@@ -11,11 +11,11 @@ use ratatui::{
 use super::{
     HitMap,
     theme::Theme,
-    widgets::{Row, fill_bar, fit, set_bar_width, span_areas, status_text},
+    widgets::{Row, fill_bar, fit, set_bar_width, span_areas},
 };
 use crate::{
     app::{App, Fill, MouseTarget},
-    domain::{Category, Muscle, ProgressLevel, Sets, Target, TrackedMuscles},
+    domain::{Category, Muscle, ProgressLevel, Sets, Standing, Tally, Target},
 };
 
 /// Width at which the categories are shown in two columns.
@@ -131,20 +131,12 @@ fn draw_week_bar(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap
         spans.push(Span::styled("back to this week", theme.dim()));
     }
 
-    let total = app.tracker.log.week_total(week);
-    let target = app.target();
-    let on_target = Muscle::ALL
-        .into_iter()
-        .filter(|&muscle| {
-            app.tracker.tracked.is_tracked(muscle)
-                && app.tracker.log.sets(week, muscle) >= target.sets()
-        })
-        .count();
+    let tally = app.tracker.tally(week, Muscle::ALL);
     let summary = Line::from(vec![
-        Span::styled(total.to_string(), theme.bold()),
+        Span::styled(tally.total.to_string(), theme.bold()),
         Span::styled(" sets  ·  ", theme.dim()),
         Span::styled(
-            format!("{on_target}/{}", app.tracker.tracked.tracked_count()),
+            format!("{}/{}", tally.on_target, tally.tracked),
             theme.bold(),
         ),
         Span::styled(" on target", theme.dim()),
@@ -181,18 +173,9 @@ fn category_lines(app: &App, categories: &[Category], width: u16, theme: Theme) 
         if index > 0 {
             lines.push(Line::raw(""));
         }
-        let muscles: Vec<(Muscle, Sets)> = category
-            .muscles()
-            .map(|muscle| (muscle, app.tracker.log.sets(app.week, muscle)))
-            .collect();
-        lines.push(category_header(
-            category,
-            &muscles,
-            target,
-            &app.tracker.tracked,
-            theme,
-        ));
-        for (muscle, sets) in muscles {
+        let tally = app.tracker.tally(app.week, category.muscles());
+        lines.push(category_header(category, tally, theme));
+        for muscle in category.muscles() {
             rows.push((lines.len(), muscle));
             let row = if muscle == app.selected {
                 selected = Some(lines.len());
@@ -201,8 +184,8 @@ fn category_lines(app: &App, categories: &[Category], width: u16, theme: Theme) 
                 Row::Plain
             };
             let bar = Bar {
-                tracked: app.tracker.tracked.is_tracked(muscle),
-                sets,
+                standing: app.tracker.standing(app.week, muscle),
+                sets: app.tracker.log.sets(app.week, muscle),
                 fill: app.bar_fill(muscle),
                 pulse: app.is_pulsing(muscle),
             };
@@ -216,23 +199,16 @@ fn category_lines(app: &App, categories: &[Category], width: u16, theme: Theme) 
     }
 }
 
-fn category_header(
-    category: Category,
-    muscles: &[(Muscle, Sets)],
-    target: Target,
-    tracked: &TrackedMuscles,
-    theme: Theme,
-) -> Line<'static> {
-    let total: Sets = muscles.iter().map(|&(_, sets)| sets).sum();
-    let counted = muscles
-        .iter()
-        .filter(|&&(muscle, _)| tracked.is_tracked(muscle));
-    let tracked_count = counted.clone().count();
-    let summary = if tracked_count == 0 {
+fn category_header(category: Category, tally: Tally, theme: Theme) -> Line<'static> {
+    let Tally {
+        total,
+        on_target,
+        tracked,
+    } = tally;
+    let summary = if tracked == 0 {
         format!("  {total} sets  ·  untracked")
     } else {
-        let on_target = counted.filter(|&&(_, sets)| sets >= target.sets()).count();
-        format!("  {total} sets  ·  {on_target}/{tracked_count} on target")
+        format!("  {total} sets  ·  {on_target}/{tracked} on target")
     };
     Line::from(vec![
         Span::styled(category.name().to_uppercase(), theme.category(category)),
@@ -243,7 +219,7 @@ fn category_header(
 /// A muscle's sets, and how far its bar is drawn while it moves to them.
 #[derive(Debug, Clone, Copy)]
 struct Bar {
-    tracked: bool,
+    standing: Standing,
     sets: Sets,
     fill: Fill,
     pulse: bool,
@@ -252,7 +228,7 @@ struct Bar {
 fn muscle_row(
     muscle: Muscle,
     Bar {
-        tracked,
+        standing,
         sets,
         fill,
         pulse,
@@ -264,6 +240,7 @@ fn muscle_row(
 ) -> Line<'static> {
     let fixed = MARKER_WIDTH + u16::try_from(NAME_WIDTH).unwrap_or(14) + COUNT_WIDTH + STATUS_WIDTH;
     let bar_room = width.saturating_sub(fixed + 1);
+    let tracked = standing.is_tracked();
 
     let name_style = if tracked || row == Row::Selected {
         row.style(theme)
@@ -302,14 +279,13 @@ fn muscle_row(
         format!(" / {target:<TARGET_PAD$}"),
         theme.dim(),
     ));
-    let status = status_text(sets, target);
     let status_style = if pulse {
         theme.pulse()
-    } else if sets >= target.sets() {
+    } else if standing.is_met() {
         theme.success()
     } else {
         theme.dim()
     };
-    spans.push(Span::styled(format!(" {status}"), status_style));
+    spans.push(Span::styled(format!(" {standing}"), status_style));
     Line::from(spans)
 }

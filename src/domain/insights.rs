@@ -1,6 +1,6 @@
 use std::fmt;
 
-use super::{Category, Muscle, Sets, TrackedMuscles, TrainingLog, Week};
+use super::{Category, Muscle, Sets, Standing, TrackedMuscles, TrainingLog, Week};
 
 /// Weekly hard-set target per muscle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -262,10 +262,14 @@ fn summarise(
         .iter()
         .map(|&(muscle, _)| log.total_for(muscle, weeks))
         .sum();
-    let counted: Vec<(Muscle, Sets)> = members
+    let standings: Vec<(Muscle, Sets, Standing)> = members
         .iter()
-        .copied()
-        .filter(|&(muscle, _)| tracked.is_tracked(muscle))
+        .map(|&(muscle, sets)| (muscle, sets, Standing::new(muscle, sets, target, tracked)))
+        .collect();
+    let counted: Vec<(Muscle, Sets)> = standings
+        .iter()
+        .filter(|&&(.., standing)| standing.is_tracked())
+        .map(|&(muscle, sets, _)| (muscle, sets))
         .collect();
     // With nothing tracked the average still describes every member.
     let averaged = if counted.is_empty() {
@@ -289,9 +293,9 @@ fn summarise(
         total,
         average: Sets::from_halves(average_sum.halves() / average_count),
         completion,
-        below_target: counted
+        below_target: standings
             .iter()
-            .filter(|&&(_, sets)| sets < target.sets())
+            .filter(|&&(.., standing)| matches!(standing, Standing::Below { .. }))
             .count(),
     }
 }
@@ -350,9 +354,10 @@ pub fn muscle_week_levels(
                 .iter()
                 .rev()
                 .map(|&week| {
-                    first_week
-                        .filter(|&first| week >= first && tracked.is_tracked(muscle))
-                        .map(|_| ProgressLevel::of(log.sets(week, muscle), target))
+                    let sets = log.sets(week, muscle);
+                    let started = first_week.is_some_and(|first| week >= first);
+                    let counted = Standing::new(muscle, sets, target, tracked).is_tracked();
+                    (started && counted).then(|| ProgressLevel::of(sets, target))
                 })
                 .collect();
             (muscle, levels)

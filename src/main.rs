@@ -33,7 +33,7 @@ use ratatui::{
 use app::{App, Motion, MouseAction, ToastKind};
 use appearance::{Appearance, Watcher};
 use domain::ThemeChoice;
-use domain::{Catalog, Muscle, Week};
+use domain::{Catalog, Muscle, Standing, Week};
 use storage::{DATA_ENV, Loaded, SaveError, Storage, Unparseable};
 use ui::{ColorSupport, HitMap, Theme};
 
@@ -400,11 +400,15 @@ fn summary(loaded: &Loaded, week: Week) -> String {
             let _ = writeln!(out, "{}", muscle.category().name().to_uppercase());
         }
         let sets = tracker.log.sets(week, muscle);
-        if tracker.tracked.is_tracked(muscle) {
-            let mark = if sets >= target.sets() { "✓" } else { " " };
-            let _ = writeln!(out, "  {:<14}{sets:>5} / {target}  {mark}", muscle.name());
-        } else {
-            let _ = writeln!(out, "  {:<14}{sets:>5}   untracked", muscle.name());
+        let name = muscle.name();
+        match tracker.standing(week, muscle) {
+            Standing::Untracked => {
+                let _ = writeln!(out, "  {name:<14}{sets:>5}   untracked");
+            }
+            standing => {
+                let mark = if standing.is_met() { "✓" } else { " " };
+                let _ = writeln!(out, "  {name:<14}{sets:>5} / {target}  {mark}");
+            }
         }
     }
     let _ = write!(out, "\nTotal {} sets", tracker.log.week_total(week));

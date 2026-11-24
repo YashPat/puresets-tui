@@ -7,6 +7,7 @@ mod insights;
 mod log;
 mod muscle;
 mod sets;
+mod standing;
 mod theme_choice;
 mod tracked;
 mod tracker;
@@ -20,6 +21,7 @@ pub use insights::{
 pub use log::{Change, TrainingLog, WeekSets};
 pub use muscle::{Category, Muscle};
 pub use sets::Sets;
+pub use standing::{Standing, Tally};
 pub use theme_choice::ThemeChoice;
 pub use tracked::{LastTracked, TrackedMuscles};
 pub use tracker::Tracker;

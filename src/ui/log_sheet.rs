@@ -14,7 +14,7 @@ use super::{
     theme::Theme,
     widgets::{
         MUSCLE_GRID_HEIGHT, Row, centered, fit, grid_cell, muscle_grid, row_in, span_areas,
-        status_text, wrapped_row,
+        wrapped_row,
     },
 };
 use crate::{
@@ -607,16 +607,17 @@ fn credit_line(
         Span::styled(format!("{before} → "), theme.dim()),
         Span::styled(after.to_string(), theme.bold()),
     ];
-    if tracker.tracked.is_tracked(credit.muscle) {
-        let status_style = if after >= target.sets() {
+    let standing = tracker.standing_for(credit.muscle, after);
+    if standing.is_tracked() {
+        let status_style = if standing.is_met() {
             theme.success()
         } else {
             theme.dim()
         };
         line.push(Span::styled(format!(" / {target}   "), theme.dim()));
-        line.push(Span::styled(status_text(after, target), status_style));
+        line.push(Span::styled(standing.to_string(), status_style));
     } else {
-        line.push(Span::styled("  untracked", theme.dim()));
+        line.push(Span::styled(format!("  {standing}"), theme.dim()));
     }
     Line::from(line)
 }

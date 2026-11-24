@@ -1,7 +1,5 @@
 //! Small building blocks shared by several screens.
 
-use std::cmp::Ordering;
-
 use ratatui::{
     Frame,
     layout::{Constraint, Flex, Layout, Rect},
@@ -109,16 +107,6 @@ pub fn set_bar_width(target: Target, available: u16) -> u16 {
         segments * 2 + 1
     } else {
         segments + 1
-    }
-}
-
-/// "3 to go", "✓ on target", "✓ +2.5": progress in words, not just colour.
-pub fn status_text(sets: Sets, target: Target) -> String {
-    let goal = target.sets();
-    match sets.cmp(&goal) {
-        Ordering::Less => format!("{} to go", goal.saturating_sub(sets)),
-        Ordering::Equal => "✓ on target".to_owned(),
-        Ordering::Greater => format!("✓ +{}", sets.saturating_sub(goal)),
     }
 }
 
@@ -354,14 +342,6 @@ mod tests {
                 "width {width}"
             );
         }
-    }
-
-    #[test]
-    fn status_reads_without_colour() {
-        let target = Target::new(8).unwrap();
-        assert_eq!(status_text(Sets::from_halves(9), target), "3.5 to go");
-        assert_eq!(status_text(Sets::whole(8), target), "✓ on target");
-        assert_eq!(status_text(Sets::whole(11), target), "✓ +3");
     }
 
     #[test]
