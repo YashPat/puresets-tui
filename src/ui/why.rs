@@ -199,7 +199,10 @@ fn draw_chart(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
         Line::styled("Muscle growth vs weekly sets", theme.heading()),
         title,
     );
+    // The chart fills its canvas with its own background, so it needs the
+    // theme's or the terminal's shows through.
     let chart_widget = Chart::new(datasets)
+        .style(theme.base())
         .x_axis(
             Axis::default()
                 .title(Span::styled("sets/week", theme.dim()))

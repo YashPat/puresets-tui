@@ -205,3 +205,30 @@ fn log_sheet_confirm_delete() {
         app
     });
 }
+
+/// The full-colour themes paint every cell, so nothing shows the terminal's
+/// own background through a gap.
+#[test]
+fn full_colour_themes_paint_every_cell() {
+    for theme in [Theme::LIGHT, Theme::DARK] {
+        for tab in Tab::ALL {
+            let mut app = seeded_app();
+            app.tab = tab;
+            let mut terminal =
+                Terminal::new(TestBackend::new(100, 30)).expect("test backend never fails");
+            terminal
+                .draw(|frame| {
+                    draw(frame, &mut app, theme);
+                })
+                .expect("drawing to a test backend never fails");
+            let buffer = terminal.backend().buffer();
+            let bare: Vec<(u16, u16)> = buffer
+                .area
+                .positions()
+                .filter(|&p| buffer[p].bg == ratatui::style::Color::Reset)
+                .map(|p| (p.x, p.y))
+                .collect();
+            assert!(bare.is_empty(), "{tab:?} in {theme:?}: unpainted {bare:?}");
+        }
+    }
+}
