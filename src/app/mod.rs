@@ -19,7 +19,7 @@ use crate::domain::{
     Change, Direction, Goal, Muscle, Period, Sets, Target, ThemeChoice, Tracker, Week, WeekSets,
 };
 use log_sheet::SheetEvent;
-use motion::{BarMove, Tween};
+use motion::{Reached, Transitions, Tween};
 
 const TOAST_DURATION: Duration = Duration::from_secs(4);
 /// How long a new toast takes to slide in.
@@ -27,10 +27,6 @@ const TOAST_REVEAL: Duration = Duration::from_millis(150);
 /// A toast dims for this long before it goes.
 const TOAST_FADE: Duration = Duration::from_millis(600);
 const UNDO_LIMIT: usize = 20;
-/// How long a Home bar takes to reach a new set count.
-const BAR_DURATION: Duration = Duration::from_millis(220);
-/// How long a row flashes when its muscle reaches the weekly target.
-const PULSE_DURATION: Duration = Duration::from_millis(350);
 /// Lines the Why text moves per scroll-wheel step.
 const WHEEL_LINES: u16 = 3;
 
@@ -170,10 +166,8 @@ pub struct App {
     today: Date,
     now: Instant,
     undo: Vec<UndoEntry>,
-    /// Bars still moving to a new count, by the week and muscle they show.
-    bars: Vec<(Week, Muscle, BarMove)>,
-    /// Muscles that just reached the target, flashing on Home.
-    pulses: Vec<(Week, Muscle, Tween)>,
+    /// Home bars moving to a new count and rows flashing for the target.
+    transitions: Transitions,
     dirty: bool,
     quit: bool,
 }
@@ -200,8 +194,7 @@ impl App {
             today,
             now,
             undo: Vec::new(),
-            bars: Vec::new(),
-            pulses: Vec::new(),
+            transitions: Transitions::default(),
             dirty: false,
             quit: false,
         }
@@ -241,8 +234,7 @@ impl App {
     /// Whether something is mid-transition, so frames should come quickly.
     pub fn is_animating(&self) -> bool {
         let now = self.now;
-        self.bars.iter().any(|(.., bar)| bar.tween.is_running(now))
-            || self.pulses.iter().any(|(.., pulse)| pulse.is_running(now))
+        self.transitions.is_running(now)
             || self
                 .toast
                 .as_ref()
@@ -252,26 +244,20 @@ impl App {
 
     /// Whether a muscle's row on Home is flashing for reaching the target.
     pub fn is_pulsing(&self, muscle: Muscle) -> bool {
-        self.pulses
-            .iter()
-            .any(|&(week, m, pulse)| week == self.week && m == muscle && pulse.is_running(self.now))
+        self.transitions.is_pulsing(self.week, muscle, self.now)
     }
 
     /// How full a muscle's bar on Home is drawn right now.
     pub fn bar_fill(&self, muscle: Muscle) -> Fill {
-        let current = Fill::from(self.tracker.log.sets(self.week, muscle));
-        self.bars
-            .iter()
-            .find(|&&(week, m, _)| week == self.week && m == muscle)
-            .map_or(current, |(.., bar)| bar.at(current, self.now))
+        let current = self.tracker.log.sets(self.week, muscle);
+        self.transitions.fill(self.week, muscle, current, self.now)
     }
 
     /// Advances the clock: ends transitions, expires toasts and follows the
     /// calendar into a new week.
     pub fn tick(&mut self, now: Instant, today: Date) {
         self.now = now;
-        self.bars.retain(|(.., bar)| bar.tween.is_running(now));
-        self.pulses.retain(|(.., pulse)| pulse.is_running(now));
+        self.transitions.settle(now);
         if self
             .toast
             .as_ref()
@@ -656,36 +642,24 @@ impl App {
     }
 
     /// Starts a bar move for every muscle whose sets in `week` differ from
-    /// `before`. A bar already moving starts again from where it is drawn.
+    /// `before`, flashing the rows that reached the target.
     fn animate_change(&mut self, week: Week, before: &WeekSets) {
         if self.motion == Motion::Off {
             return;
         }
-        let now = self.now;
         for muscle in Muscle::ALL {
             let old = before.get(&muscle).copied().unwrap_or_default();
-            let new = self.tracker.log.sets(week, muscle);
-            if new == old {
+            if self.tracker.log.sets(week, muscle) == old {
                 continue;
             }
-            let reached = !self.tracker.standing_for(muscle, old).is_met()
-                && self.tracker.standing(week, muscle).is_met();
-            if reached {
-                self.pulses.retain(|&(w, m, _)| (w, m) != (week, muscle));
-                self.pulses
-                    .push((week, muscle, Tween::new(now, PULSE_DURATION)));
-            }
-            let mut from = Fill::from(old);
-            if let Some(index) = self
-                .bars
-                .iter()
-                .position(|&(w, m, _)| w == week && m == muscle)
+            let reached = if !self.tracker.standing_for(muscle, old).is_met()
+                && self.tracker.standing(week, muscle).is_met()
             {
-                let (.., bar) = self.bars.swap_remove(index);
-                from = bar.at(from, now);
-            }
-            let tween = Tween::new(now, BAR_DURATION);
-            self.bars.push((week, muscle, BarMove { from, tween }));
+                Reached::Target
+            } else {
+                Reached::Not
+            };
+            self.transitions.start(self.now, week, muscle, old, reached);
         }
     }
 
@@ -719,6 +693,7 @@ impl App {
 mod tests {
     use jiff::civil::date;
 
+    use super::motion::{BAR_DURATION, PULSE_DURATION};
     use super::*;
     use crate::domain::Catalog;
 

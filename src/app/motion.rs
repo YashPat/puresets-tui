@@ -4,7 +4,12 @@
 
 use std::time::{Duration, Instant};
 
-use crate::domain::Sets;
+use crate::domain::{Muscle, Sets, Week};
+
+/// How long a Home bar takes to reach a new set count.
+pub const BAR_DURATION: Duration = Duration::from_millis(220);
+/// How long a row flashes when its muscle reaches the weekly target.
+pub const PULSE_DURATION: Duration = Duration::from_millis(350);
 
 /// Whether transitions play. With motion off every change shows at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -85,16 +90,95 @@ impl From<Sets> for Fill {
 
 /// A bar growing or shrinking from `from` to the muscle's current sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BarMove {
-    pub from: Fill,
-    pub tween: Tween,
+struct BarMove {
+    from: Fill,
+    tween: Tween,
 }
 
 impl BarMove {
     /// Where the bar is drawn at `now` on its way to `to`.
-    pub fn at(self, to: Fill, now: Instant) -> Fill {
+    fn at(self, to: Fill, now: Instant) -> Fill {
         self.from.toward(to, self.tween.eased(now))
     }
+}
+
+/// The Home bars still moving to a new count and the rows flashing for
+/// reaching the target, each keyed by the week and muscle it shows.
+///
+/// Callers say what changed with [`Transitions::start`] and ask how to draw
+/// a row with [`Transitions::fill`] and [`Transitions::is_pulsing`]; the
+/// timing, easing and restarts stay in here.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Transitions {
+    bars: Vec<(Week, Muscle, BarMove)>,
+    pulses: Vec<(Week, Muscle, Tween)>,
+}
+
+impl Transitions {
+    /// Moves the bar for `muscle` in `week` from `from` sets to whatever it
+    /// now shows, and flashes the row if the change reached the target. A bar
+    /// already moving starts again from where it is drawn, so it never jumps.
+    pub fn start(
+        &mut self,
+        now: Instant,
+        week: Week,
+        muscle: Muscle,
+        from: Sets,
+        reached: Reached,
+    ) {
+        let mut from = Fill::from(from);
+        if let Some(index) = self
+            .bars
+            .iter()
+            .position(|&(w, m, _)| (w, m) == (week, muscle))
+        {
+            let (.., bar) = self.bars.swap_remove(index);
+            from = bar.at(from, now);
+        }
+        let tween = Tween::new(now, BAR_DURATION);
+        self.bars.push((week, muscle, BarMove { from, tween }));
+        if reached == Reached::Target {
+            self.pulses.retain(|&(w, m, _)| (w, m) != (week, muscle));
+            self.pulses
+                .push((week, muscle, Tween::new(now, PULSE_DURATION)));
+        }
+    }
+
+    /// How full the bar for `muscle` in `week` is drawn at `now`, given the
+    /// sets it shows once it settles.
+    pub fn fill(&self, week: Week, muscle: Muscle, current: Sets, now: Instant) -> Fill {
+        let current = Fill::from(current);
+        self.bars
+            .iter()
+            .find(|&&(w, m, _)| (w, m) == (week, muscle))
+            .map_or(current, |(.., bar)| bar.at(current, now))
+    }
+
+    /// Whether the row for `muscle` in `week` is flashing at `now`.
+    pub fn is_pulsing(&self, week: Week, muscle: Muscle, now: Instant) -> bool {
+        self.pulses
+            .iter()
+            .any(|&(w, m, pulse)| (w, m) == (week, muscle) && pulse.is_running(now))
+    }
+
+    /// Whether anything is still moving at `now`.
+    pub fn is_running(&self, now: Instant) -> bool {
+        self.bars.iter().any(|(.., bar)| bar.tween.is_running(now))
+            || self.pulses.iter().any(|(.., pulse)| pulse.is_running(now))
+    }
+
+    /// Forgets the transitions that ended by `now`.
+    pub fn settle(&mut self, now: Instant) {
+        self.bars.retain(|(.., bar)| bar.tween.is_running(now));
+        self.pulses.retain(|(.., pulse)| pulse.is_running(now));
+    }
+}
+
+/// Whether a change brought a muscle up to its weekly target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reached {
+    Target,
+    Not,
 }
 
 #[cfg(test)]
@@ -122,5 +206,71 @@ mod tests {
         assert_eq!(low.toward(high, 500).sixteenths(), 48);
         assert_eq!(high.toward(low, 500).sixteenths(), 48);
         assert_eq!(high.toward(low, WHOLE), low);
+    }
+
+    fn week() -> Week {
+        Week::new(2026, 44).expect("week 44 of 2026 exists")
+    }
+
+    #[test]
+    fn a_bar_eases_from_the_old_count_and_settles() {
+        let start = Instant::now();
+        let mut moves = Transitions::default();
+        moves.start(start, week(), Muscle::Chest, Sets::whole(2), Reached::Not);
+
+        let new = Sets::whole(4);
+        assert_eq!(
+            moves.fill(week(), Muscle::Chest, new, start),
+            Fill::from(Sets::whole(2))
+        );
+        let mid = moves.fill(week(), Muscle::Chest, new, start + BAR_DURATION / 2);
+        assert!(
+            Fill::from(Sets::whole(2)) < mid && mid < Fill::from(new),
+            "{mid:?}"
+        );
+        assert_eq!(
+            moves.fill(week(), Muscle::Lats, new, start),
+            Fill::from(new)
+        );
+        assert_eq!(
+            moves.fill(week().next(), Muscle::Chest, new, start),
+            Fill::from(new)
+        );
+
+        let end = start + BAR_DURATION;
+        assert_eq!(moves.fill(week(), Muscle::Chest, new, end), Fill::from(new));
+        assert!(!moves.is_running(end));
+        moves.settle(end);
+        assert_eq!(moves, Transitions::default());
+    }
+
+    #[test]
+    fn a_restarted_bar_continues_from_where_it_is_drawn() {
+        let start = Instant::now();
+        let mut moves = Transitions::default();
+        moves.start(start, week(), Muscle::Chest, Sets::ZERO, Reached::Not);
+        let later = start + BAR_DURATION / 2;
+        let drawn = moves.fill(week(), Muscle::Chest, Sets::whole(4), later);
+
+        moves.start(later, week(), Muscle::Chest, Sets::whole(4), Reached::Not);
+        assert_eq!(
+            moves.fill(week(), Muscle::Chest, Sets::whole(6), later),
+            drawn
+        );
+    }
+
+    #[test]
+    fn only_reaching_the_target_flashes_the_row() {
+        let start = Instant::now();
+        let mut moves = Transitions::default();
+        moves.start(start, week(), Muscle::Chest, Sets::ZERO, Reached::Not);
+        moves.start(start, week(), Muscle::Lats, Sets::ZERO, Reached::Target);
+
+        assert!(!moves.is_pulsing(week(), Muscle::Chest, start));
+        assert!(moves.is_pulsing(week(), Muscle::Lats, start));
+        assert!(!moves.is_pulsing(week().next(), Muscle::Lats, start));
+        assert!(!moves.is_pulsing(week(), Muscle::Lats, start + PULSE_DURATION));
+        assert!(moves.is_running(start + BAR_DURATION));
+        assert!(!moves.is_running(start + PULSE_DURATION));
     }
 }
