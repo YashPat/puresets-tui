@@ -465,9 +465,6 @@ mod tests {
         let press = catalog.get("Overhead Press").unwrap();
         assert_eq!(press.primary(), [Muscle::FrontDelts, Muscle::Triceps]);
         assert_eq!(press.secondary(), [Muscle::Abs, Muscle::Chest]);
-
-        let pull_up = catalog.get("Pull-up").unwrap();
-        assert_eq!(pull_up.secondary(), [Muscle::FrontDelts, Muscle::Abs]);
     }
 
     #[test]

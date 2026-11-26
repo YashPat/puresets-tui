@@ -1,24 +1,25 @@
 ---
 source: src/ui/snapshot_tests.rs
+assertion_line: 114
 expression: "render(&mut app, width, height)"
 ---
  PureSets    1 Home   2 Insights   3 Why   4 Settings                                                 target 10 sets/wk
 
-  ‹ Week 45  Nov 2 – Nov 8 ›   this week                                                    88 sets  ·  3/15 on target
+  ‹ Week 45  Nov 2 – Nov 8 ›   this week                                                  90.5 sets  ·  2/15 on target
 
-  PUSH  28.5 sets  ·  1/4 on target                           LEGS  25 sets  ·  1/4 on target
+  PUSH  26 sets  ·  0/4 on target                             LEGS  25 sets  ·  1/4 on target
   ▸ Chest         ██╭ Log sets ────────────────────────────────────────────────────────────────────╮10  4 to go
     Triceps       ██│                                                                              │10  ✓ +1
     Front Delts   ██│  Search  type an exercise name                                               │10  5 to go
     Lateral Delts ██│  Muscle  All muscles   tab / shift-tab to change                             │10  7 to go
                     │                                                                              │
-  PULL  32 sets  ·  │  RECENT                                                                      │
+  PULL  37 sets  ·  │  RECENT                                                                      │
     Forearms      ██│  ▸ Cable Fly                      custom ✎ Chest + Front Delts               │10  7.5 to go
     Biceps        ██│    Bicep Curl                              Biceps + Forearms                 │
     Lats          ██│    Lateral Raise                           Lateral Delts + Front Delts       │
     Upper Back    ██│    Romanian Deadlift                       Hamstrings, Glutes, Lower Back +  │
-    Lower Back    ██│    Pull-up                                 Lats, Biceps + Front Delts, Abs   │
-    Rear Delts    ░░│    Bench Press                             Chest, Front Delts + Triceps      │
+    Lower Back    ██│    Pull-up                                 Lats, Biceps + Upper Back, Rear   │
+    Rear Delts    ██│    Bench Press                             Chest, Front Delts + Triceps      │
                     │    Squat                          ✎        Quads, Glutes, Lower Back + Calv  │
                     │                                                                              │
                     │  ALL EXERCISES                                                               │
