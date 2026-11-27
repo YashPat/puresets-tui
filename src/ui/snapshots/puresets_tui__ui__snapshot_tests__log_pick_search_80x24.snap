@@ -9,13 +9,13 @@ expression: "render(&mut app, width, height)"
  │  Muscle  All muscles   tab / shift-tab to change                           │
  │                                                                            │
  │  MATCHES                                                                   │
- │  ▸ Arnold Press                            Front Delts + Lateral Delts     │
+ │  ▸ Arnold Press                            Front Delts + Triceps, Lateral  │
  │    Bench Press                             Chest, Front Delts + Triceps    │
  │    Chest Press                             Chest, Front Delts + Triceps    │
  │    Decline Bench Press                     Chest + Triceps, Front Delts    │
  │    Incline Bench Press                     Chest, Front Delts + Triceps    │
- │    Leg Press                               Quads, Glutes + Hamstrings      │
- │    Overhead Press                          Front Delts, Triceps + Abs, Ch  │
+ │    Leg Press                               Quads, Glutes                   │
+ │    Overhead Press                          Front Delts + Triceps, Lateral  │
  │    Shoulder Press                          Front Delts + Triceps, Lateral  │
  │                                                                            │
  │    + Create “press”                                                        │

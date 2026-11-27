@@ -461,10 +461,17 @@ mod tests {
     #[test]
     fn aliased_muscles_are_credited() {
         let catalog = Catalog::built_in().unwrap();
-        // "Overhead Press" lists "Shoulders" and "Core".
-        let press = catalog.get("Overhead Press").unwrap();
-        assert_eq!(press.primary(), [Muscle::FrontDelts, Muscle::Triceps]);
-        assert_eq!(press.secondary(), [Muscle::Abs, Muscle::Chest]);
+        // "Deadlift" lists "Core" as a secondary muscle.
+        let deadlift = catalog.get("Deadlift").unwrap();
+        assert_eq!(
+            deadlift.secondary(),
+            [
+                Muscle::Quads,
+                Muscle::Abs,
+                Muscle::UpperBack,
+                Muscle::Forearms
+            ]
+        );
     }
 
     #[test]

@@ -32,7 +32,7 @@
   {
     "name": "Arnold Press",
     "primaryMuscles": ["Front Delts"],
-    "secondaryMuscles": ["Lateral Delts"]
+    "secondaryMuscles": ["Triceps", "Lateral Delts"]
   },
   {
     "name": "Face Pull",
@@ -46,13 +46,13 @@
   },
   {
     "name": "Bent-Over Row",
-    "primaryMuscles": ["Lats", "Upper Back", "Rear Delts"],
-    "secondaryMuscles": ["Biceps", "Forearms", "Lower Back"]
+    "primaryMuscles": ["Lats", "Upper Back"],
+    "secondaryMuscles": ["Rear Delts", "Biceps", "Forearms", "Lower Back"]
   },
   {
     "name": "Row",
-    "primaryMuscles": ["Lats", "Upper Back", "Rear Delts"],
-    "secondaryMuscles": ["Biceps", "Forearms", "Lower Back"]
+    "primaryMuscles": ["Lats", "Upper Back"],
+    "secondaryMuscles": ["Rear Delts", "Biceps", "Forearms"]
   },
   {
     "name": "Front Raise",
@@ -71,13 +71,12 @@
   },
   {
     "name": "Squat",
-    "primaryMuscles": ["Quads", "Glutes", "Lower Back"],
-    "secondaryMuscles": ["Calves"]
+    "primaryMuscles": ["Quads", "Glutes"],
+    "secondaryMuscles": ["Lower Back"]
   },
   {
     "name": "Pistol Squat",
-    "primaryMuscles": ["Quads", "Glutes"],
-    "secondaryMuscles": ["Hamstrings"]
+    "primaryMuscles": ["Quads", "Glutes"]
   },
   {
     "name": "Pull-up",
@@ -87,7 +86,7 @@
   {
     "name": "Deadlift",
     "primaryMuscles": ["Hamstrings", "Glutes", "Lower Back"],
-    "secondaryMuscles": ["Quads", "Core", "Upper Back"]
+    "secondaryMuscles": ["Quads", "Core", "Upper Back", "Forearms"]
   },
   {
     "name": "Romanian Deadlift",
@@ -96,8 +95,8 @@
   },
   {
     "name": "Overhead Press",
-    "primaryMuscles": ["Shoulders", "Triceps"],
-    "secondaryMuscles": ["Core", "Chest"]
+    "primaryMuscles": ["Front Delts"],
+    "secondaryMuscles": ["Triceps", "Lateral Delts"]
   },
   {
     "name": "Reverse Fly",
@@ -106,13 +105,11 @@
   },
   {
     "name": "Bicep Curl",
-    "primaryMuscles": ["Biceps"],
-    "secondaryMuscles": ["Forearms"]
+    "primaryMuscles": ["Biceps"]
   },
   {
     "name": "Drag Curl",
-    "primaryMuscles": ["Biceps"],
-    "secondaryMuscles": ["Forearms"]
+    "primaryMuscles": ["Biceps"]
   },
   {
     "name": "Zottman Curl",
@@ -138,8 +135,7 @@
   },
   {
     "name": "Hip Thrust",
-    "primaryMuscles": ["Glutes"],
-    "secondaryMuscles": ["Quads"]
+    "primaryMuscles": ["Glutes"]
   },
   {
     "name": "Hack Squat Machine",
@@ -164,7 +160,6 @@
   {
     "name": "Leg Press",
     "primaryMuscles": ["Quads", "Glutes"],
-    "secondaryMuscles": ["Hamstrings"],
   },
   {
     "name": "Reverse Nordic",
@@ -172,8 +167,8 @@
   },
   {
     "name": "Chest Dips",
-    "primaryMuscles": ["Triceps"],
-    "secondaryMuscles": ["Chest","Front Delts"]
+    "primaryMuscles": ["Chest", "Triceps"],
+    "secondaryMuscles": ["Front Delts"]
   },
   {
     "name": "Crunches",

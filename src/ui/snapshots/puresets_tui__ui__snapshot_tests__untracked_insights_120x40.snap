@@ -1,36 +1,35 @@
 ---
 source: src/ui/snapshot_tests.rs
-assertion_line: 114
 expression: "render(&mut app, width, height)"
 ---
  PureSets    1 Home   2 Insights   3 Why   4 Settings                                                 target 10 sets/wk
 
-   This week   4 weeks   52 weeks    Nov 2 – Nov 8  ·  90.5 sets logged
+   This week   4 weeks   52 weeks    Nov 2 – Nov 8  ·  82.5 sets logged
 
   ╭ Push ────────────────────╮  ╭ Pull ───────────────────╮  ╭ Legs ────────────────────╮  ╭ Core ───────────────────╮
-  │ 6.5 avg/muscle  ·  26 to │  │ 6 avg/muscle  ·  37 tot │  │ 6 avg/muscle  ·  25 tota │  │ 2.5 avg/muscle  ·  2.5  │
-  │ ███████████████░░░░░░░░░ │  │ █████████████░░░░░░░░░░ │  │ ██████████████░░░░░░░░░░ │  │ ░░░░░░░░░░░░░░░░░░░░░░░ │
-  │ 65% of target            │  │ 60% of target           │  │ 60% of target            │  │ untracked               │
-  │ 4 muscles below target   │  │ 5 muscles below target  │  │ 3 muscles below target   │  │                         │
+  │ 6.5 avg/muscle  ·  26 to │  │ 5 avg/muscle  ·  32 tot │  │ 5.5 avg/muscle  ·  22 to │  │ 2.5 avg/muscle  ·  2.5  │
+  │ ███████████████░░░░░░░░░ │  │ ████████████░░░░░░░░░░░ │  │ ████████████░░░░░░░░░░░░ │  │ ░░░░░░░░░░░░░░░░░░░░░░░ │
+  │ 65% of target            │  │ 53% of target           │  │ 52% of target            │  │ untracked               │
+  │ 4 muscles below target   │  │ 6 muscles below target  │  │ 3 muscles below target   │  │                         │
   ╰──────────────────────────╯  ╰─────────────────────────╯  ╰──────────────────────────╯  ╰─────────────────────────╯
 
   SETS THIS WEEK                                                         SETS PER WEEK
                 8 weeks
-  Lower Back    ▁▁▁▅▅▆▆█ ████████████████████│██░░░░   11 ✓ +1           0  0  0  0  0  0  0  53 53 69 69 90
-  Glutes        ▁▁▁▅▅▆▆█ ████████████████████│██░░░░   11 ✓ +1                                            ██
-  Front Delts   ▁▁▁▄▄▅▅▆ ███████████████████░│░░░░░░  9.5 0.5 to go                           ▂▂ ▂▂ ██ ██ ██
-  Biceps        ▁▁▁▄▄▅▅▆ ██████████████████░░│░░░░░░    9 1 to go                             ██ ██ ██ ██ ██
+  Glutes        ▁▁▁▅▅▆▆█ ████████████████████│██░░░░   11 ✓ +1           0  0  0  0  0  0  0  48 48 63 63 82
+  Front Delts   ▁▁▁▄▄▅▅▆ ███████████████████░│░░░░░░  9.5 0.5 to go                                       ██
+  Biceps        ▁▁▁▄▄▅▅▆ ██████████████████░░│░░░░░░    9 1 to go                             ▂▂ ▂▂ ██ ██ ██
   Chest         ▁▁▁▃▃▄▄▆ ████████████████░░░░│░░░░░░    8 2 to go                             ██ ██ ██ ██ ██
+  Lower Back    ▁▁▁▄▄▅▅▆ ████████████████░░░░│░░░░░░    8 2 to go                             ██ ██ ██ ██ ██
   Lateral Delts ▁▁▁▄▄▄▄▅ ████████████░░░░░░░░│░░░░░░    6 4 to go        34 35 36 37 38 39 40 41 42 43 44 45
   Quads         ▁▁▁▄▄▄▄▅ ████████████░░░░░░░░│░░░░░░    6 4 to go        last 12 weeks, by week number
   Lats          ▁▁▁▃▃▄▄▄ ██████████░░░░░░░░░░│░░░░░░    5 5 to go
   Upper Back    ▁▁▁▃▃▄▄▄ ██████████░░░░░░░░░░│░░░░░░    5 5 to go        MUSCLES BY WEEK
   Hamstrings    ▁▁▁▃▃▄▄▄ ██████████░░░░░░░░░░│░░░░░░    5 5 to go        Chest          ··············██████████
-  Forearms      ▁▁▁▃▃▃▃▄ █████████░░░░░░░░░░░│░░░░░░  4.5 5.5 to go      Triceps        ··············██████████
-  Calves        ▁▁▁▃▃▃▃▃ ██████░░░░░░░░░░░░░░│░░░░░░    3 7 to go        Front Delts    ··············██████████
-  Triceps       ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Lateral Delts  ··············██████████
-  Rear Delts    ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Forearms       ··············██████████
-  Abs           ▁▁▁▂▂▃▃▃                              2.5 untracked      Biceps         ··············██████████
+  Triceps       ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Triceps        ··············██████████
+  Forearms      ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Front Delts    ··············██████████
+  Rear Delts    ▁▁▁▂▂▃▃▃ █████░░░░░░░░░░░░░░░│░░░░░░  2.5 7.5 to go      Lateral Delts  ··············██████████
+  Abs           ▁▁▁▂▂▃▃▃                              2.5 untracked      Forearms       ··············██████████
+  Calves        ▁▁▁▁▁▁▁▁ ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 10 to go       Biceps         ··············██████████
                                                                          Lats           ··············██████████
                                                                          Upper Back     ··············██████████
                                                                          Lower Back     ··············██████████

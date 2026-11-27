@@ -1,6 +1,5 @@
 ---
 source: src/ui/snapshot_tests.rs
-assertion_line: 114
 expression: "render(&mut app, width, height)"
 ---
  PureSets    1 Home   2 Insights   3 Why   4 Settings         target 10 sets/wk
@@ -11,18 +10,18 @@ expression: "render(&mut app, width, height)"
  │                                                                            │
  │  RECENT                                                                    │
  │  ▸ Cable Fly                      custom ✎ Chest + Front Delts             │
- │    Bicep Curl                              Biceps + Forearms               │
+ │    Bicep Curl                              Biceps                          │
  │    Lateral Raise                           Lateral Delts + Front Delts     │
  │    Romanian Deadlift                       Hamstrings, Glutes, Lower Back  │
  │    Pull-up                                 Lats, Biceps + Upper Back, Rea  │
  │    Bench Press                             Chest, Front Delts + Triceps    │
- │    Squat                          ✎        Quads, Glutes, Lower Back + Ca  │
+ │    Squat                          ✎        Quads, Glutes + Lower Back      │
  │                                                                            │
  │  ALL EXERCISES                                                             │
- │    Arnold Press                            Front Delts + Lateral Delts     │
+ │    Arnold Press                            Front Delts + Triceps, Lateral  │
  │    Bench Press                             Chest, Front Delts + Triceps    │
- │    Bent-Over Row                           Lats, Upper Back, Rear Delts +  │
- │    Bicep Curl                              Biceps + Forearms               │
+ │    Bent-Over Row                           Lats, Upper Back + Rear Delts,  │
+ │    Bicep Curl                              Biceps                          │
  │    Bulgarian Split Squat                   Quads, Glutes                   │
  │    Cable Fly                      custom ✎ Chest + Front Delts             │
  ╰─────────────────────────────────────────────────── Week 45 · Nov 2 – Nov 8 ╯
