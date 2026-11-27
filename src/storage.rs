@@ -422,7 +422,7 @@ mod tests {
             Catalog::built_in().unwrap(),
         );
         assert!(!loaded.tracker.tracked.is_tracked(Muscle::Abs));
-        assert!(loaded.warnings.is_empty());
+        assert_eq!(loaded.warnings, Vec::<String>::new());
     }
 
     #[test]
