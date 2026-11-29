@@ -232,26 +232,29 @@ pub struct GrowthContext {
 
 fn growth_row(week: &GrowthWeek, target: Sets, theme: Theme) -> Line<'static> {
     let (label, style) = match week.kind {
-        WeekKind::Hypertrophy if week.leveled_up => (
-            format!("▲ level {}", week.level),
+        WeekKind::Hypertrophy => ("✓ hypertrophy", theme.success()),
+        WeekKind::Deload => ("deload", theme.dim()),
+        WeekKind::Missed if week.lost => ("missed · −1 week", theme.error()),
+        WeekKind::Missed => ("missed", theme.dim()),
+        WeekKind::InProgress => ("in progress", theme.accent()),
+    };
+    // A level-up week was a hypertrophy week too: say so, and show the level it
+    // reached where the progress (now back at 0) would go.
+    let (progress, progress_style) = match week.kind {
+        WeekKind::InProgress => (String::new(), theme.dim()),
+        _ if week.leveled_up => (
+            format!("Lv {}", week.level),
             theme.success().add_modifier(Modifier::BOLD),
         ),
-        WeekKind::Hypertrophy => ("✓ hypertrophy".to_owned(), theme.success()),
-        WeekKind::Deload => ("deload".to_owned(), theme.dim()),
-        WeekKind::Missed if week.lost => ("missed · −1 week".to_owned(), theme.error()),
-        WeekKind::Missed => ("missed".to_owned(), theme.dim()),
-        WeekKind::InProgress => ("in progress".to_owned(), theme.accent()),
-    };
-    let progress = match week.kind {
-        WeekKind::InProgress => String::new(),
-        _ => format!("{}/{WEEKS_PER_LEVEL}", week.progress),
+        _ => (format!("{}/{WEEKS_PER_LEVEL}", week.progress), theme.dim()),
     };
     Line::from(vec![
         Span::styled(format!("Week {:<2}  ", week.week.number()), theme.text()),
         Span::styled(format!("{:<15}", week.week.range_label()), theme.dim()),
         Span::styled(format!("{:>4} / {target}  ", week.sets), theme.text()),
         Span::styled(format!("{label:<16}"), style),
-        Span::styled(format!("  {progress:>3}"), theme.dim()),
+        Span::raw(" "),
+        Span::styled(format!("{progress:>4}"), progress_style),
     ])
 }
 
