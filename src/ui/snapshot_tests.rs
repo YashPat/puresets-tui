@@ -63,7 +63,7 @@ fn seeded_tracker() -> Tracker {
     tracker
 }
 
-fn seeded_app() -> App {
+pub(super) fn seeded_app() -> App {
     App::new(
         seeded_tracker(),
         date(2026, 11, 4),
