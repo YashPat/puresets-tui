@@ -80,7 +80,7 @@ A modal titled `<Muscle> · Level N`:
 - The shown week then up to 7 earlier weeks (8 rows), newest first, stopping at
   the start week.
 - Each row: week number, date range, sets / target, what the week was, and
-  progress after it. A level-up week is a hypertrophy week whose progress column reads `Lv 2`.
+  progress after it. A level-up week is a hypertrophy week whose progress column reads `Lv ↑`.
 - `esc`, `enter`, `i` or `q` close it; a click outside closes it.
 - Footer while open: `esc close`.
 

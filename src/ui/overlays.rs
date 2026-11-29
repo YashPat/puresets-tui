@@ -238,12 +238,12 @@ fn growth_row(week: &GrowthWeek, target: Sets, theme: Theme) -> Line<'static> {
         WeekKind::Missed => ("missed", theme.dim()),
         WeekKind::InProgress => ("in progress", theme.accent()),
     };
-    // A level-up week was a hypertrophy week too: say so, and show the level it
-    // reached where the progress (now back at 0) would go.
+    // A level-up week was a hypertrophy week too: say so, and mark the level-up
+    // where the progress (now back at 0) would go.
     let (progress, progress_style) = match week.kind {
         WeekKind::InProgress => (String::new(), theme.dim()),
         _ if week.leveled_up => (
-            format!("Lv {}", week.level),
+            "Lv ↑".to_owned(),
             theme.success().add_modifier(Modifier::BOLD),
         ),
         _ => (format!("{}/{WEEKS_PER_LEVEL}", week.progress), theme.dim()),
