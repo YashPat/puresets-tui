@@ -276,7 +276,7 @@ mod tests {
             first(),
             far_future(),
         );
-        assert!(growth.weeks.is_empty());
+        assert_eq!(growth.weeks, Vec::<GrowthWeek>::new());
         assert_eq!((growth.level(), growth.progress()), (1, 0));
     }
 
