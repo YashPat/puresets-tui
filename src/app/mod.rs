@@ -16,7 +16,8 @@ pub use motion::{Fill, Motion};
 pub use text_input::TextInput;
 
 use crate::domain::{
-    Change, Direction, Goal, Muscle, Period, Sets, Target, ThemeChoice, Tracker, Week, WeekSets,
+    Change, Direction, Goal, Growth, Muscle, Period, Sets, Target, ThemeChoice, Tracker, Week,
+    WeekSets,
 };
 use log_sheet::SheetEvent;
 use motion::{Reached, Transitions, Tween};
@@ -216,6 +217,16 @@ impl App {
             .chain([self.current_week()])
             .min()
             .unwrap_or_else(|| self.current_week())
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the growth screens that consume it come next")
+    )]
+    /// `muscle`'s growth from the first tracked week through the week shown.
+    pub fn growth(&self, muscle: Muscle) -> Growth {
+        self.tracker
+            .growth(muscle, self.earliest_week(), self.week, self.current_week())
     }
 
     pub fn should_quit(&self) -> bool {
@@ -727,6 +738,23 @@ mod tests {
 
     fn sets(app: &App, muscle: Muscle) -> Sets {
         app.tracker.log.sets(app.week, muscle)
+    }
+
+    #[test]
+    fn growth_levels_up_after_seven_weeks_at_target() {
+        let mut app = onboarded();
+        let target = app.target().sets();
+        let start = app.current_week();
+        app.tracker.first_week = Some(start);
+        let mut week = start;
+        for _ in 0..7 {
+            app.tracker
+                .log
+                .adjust(week, Muscle::Chest, Change::Add(target));
+            week = week.next();
+        }
+        app.week = week.previous();
+        assert_eq!(app.growth(Muscle::Chest).level(), 2);
     }
 
     #[test]

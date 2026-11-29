@@ -1,6 +1,6 @@
 use super::{
-    Catalog, Credit, Exercise, Muscle, Sets, Standing, Tally, Target, ThemeChoice, TrackedMuscles,
-    TrainingLog, Week,
+    Catalog, Credit, Exercise, Growth, Muscle, Sets, Standing, Tally, Target, ThemeChoice,
+    TrackedMuscles, TrainingLog, Week,
 };
 
 /// How many recently logged exercises are offered first in the log sheet.
@@ -37,6 +37,23 @@ impl Tracker {
     /// The target in effect, falling back to the default before onboarding.
     pub fn target_or_default(&self) -> Target {
         self.target.unwrap_or_default()
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the growth screens that consume it come next")
+    )]
+    /// `muscle`'s growth replayed over `start..=through`, with `current` as
+    /// the week still in progress.
+    pub fn growth(&self, muscle: Muscle, start: Week, through: Week, current: Week) -> Growth {
+        Growth::compute(
+            &self.log,
+            muscle,
+            self.target_or_default(),
+            start,
+            through,
+            current,
+        )
     }
 
     /// Where `muscle` stands in `week`, from the sets logged there.
