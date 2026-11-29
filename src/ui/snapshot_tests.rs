@@ -165,10 +165,50 @@ fn home_with_growth_levels() {
     });
 }
 
+/// Chest across 13 weeks: a level-up, a deload, a costly missed week and an
+/// unfinished current week, so every row style shows.
+fn growth_history_app() -> App {
+    let mut tracker = Tracker::new(Catalog::built_in().expect("bundled catalog parses"));
+    tracker.target = Some(Target::new(10).expect("10 is a valid target"));
+    let this_week = Week::containing(date(2026, 11, 4));
+    let mut week = this_week;
+    for _ in 0..12 {
+        week = week.previous();
+    }
+    tracker.first_week = Some(week);
+    // Sets per week, oldest first: seven hit weeks level up, then a deload
+    // (4), a missed week (0) that costs progress, a hit week, and now.
+    for sets in [10, 10, 10, 10, 10, 10, 10, 10, 10, 4, 0, 10, 4] {
+        if sets > 0 {
+            tracker
+                .log_sets(week, "Bench Press", sets)
+                .expect("Bench Press is in the catalog");
+        }
+        week = week.next();
+    }
+    App::new(
+        tracker,
+        date(2026, 11, 4),
+        Instant::now(),
+        "~/data.json".into(),
+    )
+}
+
 #[test]
 fn growth_overlay() {
     assert_screens("growth_overlay", || {
-        let mut app = seeded_app();
+        let mut app = growth_history_app();
+        press(&mut app, key(KeyCode::Char('i')));
+        app
+    });
+}
+
+#[test]
+fn growth_overlay_untracked() {
+    assert_screens("growth_overlay_untracked", || {
+        let mut app = growth_history_app();
+        app.tracker.tracked = TrackedMuscles::from_untracked([Muscle::Chest])
+            .expect("Chest is not the last tracked muscle");
         press(&mut app, key(KeyCode::Char('i')));
         app
     });

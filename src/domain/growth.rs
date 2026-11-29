@@ -110,10 +110,6 @@ impl Growth {
     }
 
     /// Up to `count` weeks, newest first.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the weekly rows that consume it come next")
-    )]
     pub fn recent(&self, count: usize) -> impl Iterator<Item = &GrowthWeek> {
         self.weeks.iter().rev().take(count)
     }

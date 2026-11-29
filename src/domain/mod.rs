@@ -16,10 +16,6 @@ mod week;
 
 pub use catalog::{Catalog, Credit, Exercise, ExerciseDraft, Origin, Role};
 pub use growth::{Growth, WEEKS_PER_LEVEL};
-#[expect(
-    unused_imports,
-    reason = "re-exported for the weekly rows that come next"
-)]
 pub use growth::{GrowthWeek, WeekKind};
 pub use insights::{
     CategorySummary, Direction, DosePoint, Goal, Insights, Period, ProgressLevel, Target,

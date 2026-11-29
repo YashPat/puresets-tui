@@ -85,9 +85,15 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App, theme: Theme) -> HitMap {
     draw_footer(frame, footer, app, &mut hits, theme);
 
     let overlay_area = area.inner(ratatui::layout::Margin::new(1, 1));
+    // Outside the match below: `app.growth` borrows all of `app`, which the
+    // match holds mutably for the log sheet.
     if let Some(Overlay::Growth(muscle)) = app.overlay {
         let growth = app.growth(muscle);
-        overlays::draw_growth(frame, overlay_area, muscle, &growth, &mut hits, theme);
+        let ctx = overlays::GrowthContext {
+            target: app.target().sets(),
+            tracked: app.tracker.tracked.is_tracked(muscle),
+        };
+        overlays::draw_growth(frame, overlay_area, muscle, &growth, ctx, &mut hits, theme);
     }
     match &mut app.overlay {
         Some(Overlay::Help) => overlays::draw_help(frame, overlay_area, &mut hits, theme),

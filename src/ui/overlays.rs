@@ -3,6 +3,7 @@
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
+    style::Modifier,
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph, Wrap},
 };
@@ -14,7 +15,7 @@ use super::{
 };
 use crate::{
     app::MouseTarget,
-    domain::{Goal, Growth, Muscle, WEEKS_PER_LEVEL},
+    domain::{Goal, Growth, GrowthWeek, Muscle, Sets, WEEKS_PER_LEVEL, WeekKind},
 };
 
 fn modal(
@@ -178,26 +179,80 @@ pub fn draw_help(frame: &mut Frame<'_>, area: Rect, hits: &mut HitMap, theme: Th
     frame.render_widget(Line::styled("esc to close", theme.dim()), hint);
 }
 
-/// A muscle's growth level: where it stands and how far to the next.
+/// Weeks of history the quick view lists, the shown week included.
+const GROWTH_ROWS: usize = 8;
+
+/// A muscle's growth level: where it stands, then its recent weeks.
 pub fn draw_growth(
     frame: &mut Frame<'_>,
     area: Rect,
     muscle: Muscle,
     growth: &Growth,
+    ctx: GrowthContext,
     hits: &mut HitMap,
     theme: Theme,
 ) {
     let level = growth.level();
     let title = format!("{} · Level {level}", muscle.name());
-    let inner = modal(frame, area, &title, (66, 8), hits, theme);
+    let weeks: Vec<&GrowthWeek> = growth.recent(GROWTH_ROWS).collect();
+    let note = u16::from(!ctx.tracked);
+    // Chrome (border, padding) + summary, blank, rows, note, blank, hint.
+    let height = 3 + 2 + u16::try_from(weeks.len()).unwrap_or(u16::MAX) + note + 2;
+    let inner = modal(frame, area, &title, (66, height), hits, theme);
     let [body, hint] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(inner);
-    let summary = format!(
-        "Level {level}  ·  {} of {WEEKS_PER_LEVEL} hypertrophy weeks to Level {}",
-        growth.progress(),
-        level + 1
-    );
-    frame.render_widget(Line::styled(summary, theme.text()), body);
+
+    let mut lines = vec![
+        Line::from(vec![
+            Span::styled(format!("Level {level}"), theme.bold()),
+            Span::styled(
+                format!(
+                    "  ·  {} of {WEEKS_PER_LEVEL} hypertrophy weeks to Level {}",
+                    growth.progress(),
+                    level + 1
+                ),
+                theme.dim(),
+            ),
+        ]),
+        Line::raw(""),
+    ];
+    lines.extend(weeks.iter().map(|week| growth_row(week, ctx.target, theme)));
+    if !ctx.tracked {
+        lines.push(Line::styled("untracked: not counted on Home", theme.dim()));
+    }
+    frame.render_widget(Paragraph::new(lines), body);
     frame.render_widget(Line::styled("esc to close", theme.dim()), hint);
+}
+
+/// What the quick view needs besides the growth history itself.
+#[derive(Debug, Clone, Copy)]
+pub struct GrowthContext {
+    pub target: Sets,
+    pub tracked: bool,
+}
+
+fn growth_row(week: &GrowthWeek, target: Sets, theme: Theme) -> Line<'static> {
+    let (label, style) = match week.kind {
+        WeekKind::Hypertrophy if week.leveled_up => (
+            format!("▲ level {}", week.level),
+            theme.success().add_modifier(Modifier::BOLD),
+        ),
+        WeekKind::Hypertrophy => ("✓ hypertrophy".to_owned(), theme.success()),
+        WeekKind::Deload => ("deload".to_owned(), theme.dim()),
+        WeekKind::Missed if week.lost => ("missed · −1 week".to_owned(), theme.error()),
+        WeekKind::Missed => ("missed".to_owned(), theme.dim()),
+        WeekKind::InProgress => ("in progress".to_owned(), theme.accent()),
+    };
+    let progress = match week.kind {
+        WeekKind::InProgress => String::new(),
+        _ => format!("{}/{WEEKS_PER_LEVEL}", week.progress),
+    };
+    Line::from(vec![
+        Span::styled(format!("Week {:<2}  ", week.week.number()), theme.text()),
+        Span::styled(format!("{:<15}", week.week.range_label()), theme.dim()),
+        Span::styled(format!("{:>4} / {target}  ", week.sets), theme.text()),
+        Span::styled(format!("{label:<16}"), style),
+        Span::styled(format!("  {progress:>3}"), theme.dim()),
+    ])
 }
 
 fn help_lines(sections: &[HelpSection], theme: Theme) -> Vec<Line<'static>> {
