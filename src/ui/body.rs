@@ -1,9 +1,5 @@
 //! Front and back body figures under the Home bars, each muscle coloured like
 //! its bar.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "drawn from Home in the next commit")
-)]
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -659,6 +655,32 @@ mod tests {
                     "cell ({cx},{cy}) painted with {:?}",
                     BACK[cell.region].muscle
                 );
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "prints each cell's region as a letter, for eyeballing the shapes"]
+    fn preview_regions() {
+        for view in [View::Front, View::Back] {
+            let f = rasterize(view.regions(), 18);
+            for y in 0..f.height {
+                let line: String = (0..f.width)
+                    .map(|x| match f.cell(x, y) {
+                        None => ' ',
+                        Some(c) if c.region == BODY => '.',
+                        Some(c) => match view.regions()[c.region].muscle {
+                            None => '#',
+                            Some(m) => char::from(
+                                b'a' + u8::try_from(
+                                    Muscle::ALL.iter().position(|&a| a == m).unwrap_or(0),
+                                )
+                                .unwrap_or(0),
+                            ),
+                        },
+                    })
+                    .collect();
+                println!("{line}");
             }
         }
     }

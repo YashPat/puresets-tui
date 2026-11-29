@@ -322,3 +322,10 @@ fn full_colour_themes_paint_every_cell() {
         }
     }
 }
+
+/// Single-column Home with room below the bars: the body figures go under
+/// the column without overlapping it.
+#[test]
+fn home_body_100x50() {
+    insta::assert_snapshot!(render(&mut seeded_app(), 100, 50));
+}
