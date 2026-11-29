@@ -274,25 +274,32 @@ pub fn rasterize(regions: &[Region], rows: u16) -> Figure {
     }
 }
 
-/// Picks one region for a cell and lights only that region's dots, so no dot
-/// takes a neighbour's colour.
+/// Picks one colour group for a cell (a muscle, or the body) and lights only
+/// the dots in that group, so no dot takes a neighbour's colour and parts
+/// that share a colour join up without a seam.
 fn reduce(regions: &[Region], dots: &[(Option<usize>, u8); 8]) -> Option<Cell> {
+    let group = |label: usize| regions.get(label).and_then(|r| r.muscle);
     let winner = dots
         .iter()
         .filter_map(|&(label, _)| label)
         .max_by_key(|&label| {
-            let count = dots.iter().filter(|&&(l, _)| l == Some(label)).count();
-            (count, rank(regions, label), std::cmp::Reverse(label))
+            let count = dots
+                .iter()
+                .filter(|&&(l, _)| l.is_some_and(|l| group(l) == group(label)))
+                .count();
+            (count, group(label).is_some(), std::cmp::Reverse(label))
         })?;
     let bits = dots
         .iter()
-        .filter(|&&(label, _)| label == Some(winner))
+        .filter(|&&(label, _)| label.is_some_and(|l| group(l) == group(winner)))
         .fold(0u8, |bits, &(_, bit)| bits | bit);
     let glyph = char::from_u32(0x2800 + u32::from(bits)).expect("braille block is valid");
-    Some(Cell {
-        glyph,
-        region: winner,
-    })
+    let region = if group(winner).is_some() {
+        winner
+    } else {
+        BODY
+    };
+    Some(Cell { glyph, region })
 }
 
 /// Tie-break order: a muscle beats a neutral part, which beats the silhouette.
@@ -594,9 +601,46 @@ mod tests {
                                 let label =
                                     dots[usize::from(cy) * 4 + dy][usize::from(cx) * 2 + dx];
                                 assert_eq!(
-                                    label,
-                                    Some(cell.region),
+                                    label.map(|l| group(regions, l)),
+                                    Some(group(regions, cell.region)),
                                     "rows {rows}, cell ({cx},{cy}) dot ({dx},{dy})"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// What a dot or cell is coloured as: its muscle, or `None` for the body.
+    fn group(regions: &[Region], label: usize) -> Option<Muscle> {
+        regions.get(label).and_then(|r| r.muscle)
+    }
+
+    /// Dots drawn in the same colour as their cell are all lit, so parts that
+    /// share a colour (left and right chest, head and silhouette) join up.
+    #[test]
+    fn same_colour_dots_join_up() {
+        for regions in [FRONT, BACK] {
+            for rows in [12, 18, 34] {
+                let dots = dot_labels(regions, rows);
+                let figure = rasterize(regions, rows);
+                for cy in 0..figure.height {
+                    for cx in 0..figure.width {
+                        let Some(cell) = figure.cell(cx, cy) else {
+                            continue;
+                        };
+                        let bits = u32::from(cell.glyph) - 0x2800;
+                        for (dx, dy, bit) in DOT_BITS {
+                            let label = dots[usize::from(cy) * 4 + dy][usize::from(cx) * 2 + dx];
+                            if label
+                                .is_some_and(|l| group(regions, l) == group(regions, cell.region))
+                            {
+                                assert_ne!(
+                                    bits & bit,
+                                    0,
+                                    "rows {rows}, cell ({cx},{cy}) dot ({dx},{dy}) unlit"
                                 );
                             }
                         }
