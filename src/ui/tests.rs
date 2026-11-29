@@ -245,14 +245,14 @@ fn reaching_the_target_flashes_without_colour_too() {
     for _ in 0..halves / 2 {
         press(&mut app, &[KeyCode::Char('+')]);
     }
-    assert!(reversed_at(&cells(&mut app, Theme::MONO), "✓ on target"));
+    assert!(reversed_at(&cells(&mut app, Theme::MONO), "Lv 1"));
 
     let mut still = onboarded();
     for _ in 0..halves / 2 {
         press(&mut still, &[KeyCode::Char('+')]);
     }
     assert!(
-        !reversed_at(&cells(&mut still, Theme::MONO), "✓ on target"),
+        !reversed_at(&cells(&mut still, Theme::MONO), "Lv 1"),
         "no flash with motion off"
     );
 }

@@ -1,0 +1,44 @@
+---
+source: src/ui/snapshot_tests.rs
+expression: "render(&mut app, width, height)"
+---
+ PureSets    1 Home   2 Insights   3 Why   4 Settings                                                 target 10 sets/wk
+
+  ‹ Week 45  Nov 2 – Nov 8 ›   this week                                                  82.5 sets  ·  1/15 on target
+
+  PUSH  26 sets  ·  0/4 on target                             LEGS  22 sets  ·  1/4 on target
+  ▸ Chest         ████████░░│░░░    8 / 10 Lv 1  ○○○○○○○        Quads         ██████░░░░│░░░    6 / 10 Lv 1  ○○○○○○○
+    Triceps       ██▌░░░░░░░│░░░  2.5 / 10 Lv 1  ○○○○○○○        Glutes        ██████████│█░░   11 / 10 Lv 1  ●○○○○○○
+    Front Delts   █████████▌│░░░  9.5 / 10 Lv 1  ○○○○○○○        Hamstrings    █████░░░░░│░░░    5 / 10 Lv 1  ○○○○○○○
+    Lateral Delts ██████░░░░│░░░    6 / 10 Lv 1  ○○○○○○○        Calves        ░░░░░░░░░░│░░░    0 / 10 Lv 1  ○○○○○○○
+
+  PULL  32 sets  ·  0/6 on target                             CORE  2.5 sets  ·  0/1 on target
+    Forearms      ██▌░░░░░░░│░░░  2.5 / 10 Lv 1  ○○○○○○○        Abs           ██▌░░░░░░░│░░░  2.5 / 10 Lv 1  ○○○○○○○
+    Biceps        █████████░│░░░    9 / 10 Lv 1  ○○○○○○○
+    Lats          █████░░░░░│░░░    5 / 10 Lv 1  ○○○○○○○
+    Upper Back    █████░░░░░│░░░    5 / 10 Lv 1  ○○○○○○○
+    Lower Back    ████████░░│░░░    8 / 10 Lv 1  ○○○○○○○
+    Rear Delts    ██▌░░░░░░╭ Chest · Level 1 ───────────────────────────────────────────────╮
+                           │                                                                │
+                           │  Level 1  ·  0 of 7 hypertrophy weeks to Level 2               │
+                           │                                                                │
+                           │                                                                │
+                           │                                                                │
+                           │  esc to close                                                  │
+                           ╰────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ esc close

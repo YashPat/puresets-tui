@@ -12,7 +12,10 @@ use super::{
     theme::Theme,
     widgets::{centered, row_in, wrapped_row},
 };
-use crate::{app::MouseTarget, domain::Goal};
+use crate::{
+    app::MouseTarget,
+    domain::{Goal, Growth, Muscle, WEEKS_PER_LEVEL},
+};
 
 fn modal(
     frame: &mut Frame<'_>,
@@ -119,6 +122,7 @@ const HELP: &[HelpSection] = &[
             ("t", "back to this week"),
             ("+ / -", "add or remove 1 set"),
             ("] / [", "add or remove ½ set"),
+            ("i", "growth level history"),
             ("u", "undo"),
         ],
     ),
@@ -171,6 +175,28 @@ pub fn draw_help(frame: &mut Frame<'_>, area: Rect, hits: &mut HitMap, theme: Th
     for (lines, column) in column_lines.into_iter().zip(areas.iter()) {
         frame.render_widget(Paragraph::new(lines), *column);
     }
+    frame.render_widget(Line::styled("esc to close", theme.dim()), hint);
+}
+
+/// A muscle's growth level: where it stands and how far to the next.
+pub fn draw_growth(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    muscle: Muscle,
+    growth: &Growth,
+    hits: &mut HitMap,
+    theme: Theme,
+) {
+    let level = growth.level();
+    let title = format!("{} · Level {level}", muscle.name());
+    let inner = modal(frame, area, &title, (66, 8), hits, theme);
+    let [body, hint] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(inner);
+    let summary = format!(
+        "Level {level}  ·  {} of {WEEKS_PER_LEVEL} hypertrophy weeks to Level {}",
+        growth.progress(),
+        level + 1
+    );
+    frame.render_widget(Line::styled(summary, theme.text()), body);
     frame.render_widget(Line::styled("esc to close", theme.dim()), hint);
 }
 

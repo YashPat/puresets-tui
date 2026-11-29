@@ -70,6 +70,8 @@ pub enum MouseTarget {
     /// The current screen's content; the wheel scrolls or moves through it.
     Body,
     Muscle(Muscle),
+    /// A muscle's growth level on Home; a click opens its history.
+    Level(Muscle),
     Period(Period),
     /// Outside the open overlay.
     Backdrop,
@@ -108,6 +110,8 @@ pub enum Overlay {
         choice: Goal,
     },
     Help,
+    /// A muscle's growth level and its recent weeks.
+    Growth(Muscle),
     Log(Box<LogSheet>),
 }
 
@@ -219,10 +223,6 @@ impl App {
             .unwrap_or_else(|| self.current_week())
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the growth screens that consume it come next")
-    )]
     /// `muscle`'s growth from the first tracked week through the week shown.
     pub fn growth(&self, muscle: Muscle) -> Growth {
         self.tracker
@@ -367,6 +367,10 @@ impl App {
         }
         match (target, action) {
             (MouseTarget::Tab(tab), MouseAction::Click) => self.tab = tab,
+            (MouseTarget::Level(muscle), MouseAction::Click) if self.tab == Tab::Home => {
+                self.selected = muscle;
+                self.overlay = Some(Overlay::Growth(muscle));
+            }
             // A second click on the selected muscle logs it, as enter does.
             (MouseTarget::Muscle(muscle), MouseAction::Click) if self.tab == Tab::Home => {
                 if self.selected == muscle {
@@ -385,10 +389,16 @@ impl App {
             (MouseTarget::Theme(choice), MouseAction::Click) if self.tab == Tab::Settings => {
                 self.set_theme(choice);
             }
-            (MouseTarget::Body | MouseTarget::Muscle(_), MouseAction::ScrollUp) => {
+            (
+                MouseTarget::Body | MouseTarget::Muscle(_) | MouseTarget::Level(_),
+                MouseAction::ScrollUp,
+            ) => {
                 self.wheel(KeyCode::Up);
             }
-            (MouseTarget::Body | MouseTarget::Muscle(_), MouseAction::ScrollDown) => {
+            (
+                MouseTarget::Body | MouseTarget::Muscle(_) | MouseTarget::Level(_),
+                MouseAction::ScrollDown,
+            ) => {
                 self.wheel(KeyCode::Down);
             }
             _ => {}
@@ -414,7 +424,7 @@ impl App {
         action: MouseAction,
     ) -> Option<Overlay> {
         match (overlay, target, action) {
-            (Overlay::Help, MouseTarget::Backdrop, MouseAction::Click) => None,
+            (Overlay::Help | Overlay::Growth(_), MouseTarget::Backdrop, MouseAction::Click) => None,
             // Click a goal to choose it, then again to confirm.
             (Overlay::Onboarding { choice }, MouseTarget::Goal(goal), MouseAction::Click) => {
                 if goal == choice {
@@ -457,6 +467,10 @@ impl App {
             Overlay::Help => match key.code {
                 KeyCode::Esc | KeyCode::Enter | KeyCode::Char('?' | 'q') => None,
                 _ => Some(Overlay::Help),
+            },
+            Overlay::Growth(muscle) => match key.code {
+                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('i' | 'q') => None,
+                _ => Some(Overlay::Growth(muscle)),
             },
             Overlay::Onboarding { choice } => match key.code {
                 KeyCode::Up | KeyCode::Down | KeyCode::Char('j' | 'k') | KeyCode::Tab => {
@@ -522,6 +536,7 @@ impl App {
             KeyCode::Char('t') => self.week = self.current_week(),
             KeyCode::Enter => self.open_log(Some(self.selected)),
             KeyCode::Char('a' | '/') => self.open_log(None),
+            KeyCode::Char('i') => self.overlay = Some(Overlay::Growth(self.selected)),
             KeyCode::Char('+' | '=') => self.adjust(Change::Add(Sets::ONE)),
             KeyCode::Char('-' | '_') => self.adjust(Change::Remove(Sets::ONE)),
             KeyCode::Char(']') => self.adjust(Change::Add(Sets::HALF)),
@@ -755,6 +770,29 @@ mod tests {
         }
         app.week = week.previous();
         assert_eq!(app.growth(Muscle::Chest).level(), 2);
+    }
+
+    #[test]
+    fn i_opens_the_growth_overlay_for_the_selected_muscle() {
+        let mut app = onboarded();
+        press(&mut app, &[KeyCode::Down, KeyCode::Char('i')]);
+        assert_eq!(app.overlay, Some(Overlay::Growth(app.selected)));
+        press(&mut app, &[KeyCode::Char('j')]);
+        assert!(
+            matches!(app.overlay, Some(Overlay::Growth(_))),
+            "other keys keep it open"
+        );
+        for close in [
+            KeyCode::Esc,
+            KeyCode::Enter,
+            KeyCode::Char('i'),
+            KeyCode::Char('q'),
+        ] {
+            app.overlay = Some(Overlay::Growth(app.selected));
+            press(&mut app, &[close]);
+            assert_eq!(app.overlay, None, "{close:?} closes it");
+            assert!(!app.should_quit(), "{close:?} only closes the overlay");
+        }
     }
 
     #[test]

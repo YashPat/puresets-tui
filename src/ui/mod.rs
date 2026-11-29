@@ -85,6 +85,10 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App, theme: Theme) -> HitMap {
     draw_footer(frame, footer, app, &mut hits, theme);
 
     let overlay_area = area.inner(ratatui::layout::Margin::new(1, 1));
+    if let Some(Overlay::Growth(muscle)) = app.overlay {
+        let growth = app.growth(muscle);
+        overlays::draw_growth(frame, overlay_area, muscle, &growth, &mut hits, theme);
+    }
     match &mut app.overlay {
         Some(Overlay::Help) => overlays::draw_help(frame, overlay_area, &mut hits, theme),
         Some(Overlay::Onboarding { choice }) => {
@@ -101,7 +105,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App, theme: Theme) -> HitMap {
                 theme,
             );
         }
-        None => {}
+        Some(Overlay::Growth(_)) | None => {}
     }
     draw_hover(frame, app, &hits, theme);
     hits
@@ -235,6 +239,7 @@ fn hint_key(hint: &str) -> Option<KeyEvent> {
 fn footer_hints(app: &App) -> Vec<(&'static str, &'static str)> {
     match &app.overlay {
         Some(Overlay::Help) => vec![("esc", "close help")],
+        Some(Overlay::Growth(_)) => vec![("esc", "close")],
         Some(Overlay::Onboarding { .. }) => {
             vec![("↑↓", "choose"), ("enter", "confirm"), ("ctrl-c", "quit")]
         }
@@ -286,6 +291,7 @@ fn footer_hints(app: &App) -> Vec<(&'static str, &'static str)> {
                     ("j/k", "muscle"),
                     ("h/l", "week"),
                     ("+/-", "adjust"),
+                    ("i", "level"),
                 ];
                 if app.can_undo() {
                     hints.push(("u", "undo"));

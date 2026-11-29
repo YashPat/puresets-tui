@@ -495,3 +495,34 @@ fn hover_ignores_things_that_do_nothing() {
         "the backdrop is not a target"
     );
 }
+
+#[test]
+fn clicking_the_level_column_opens_the_growth_overlay() {
+    for width in [80, 120] {
+        let mut app = onboarded();
+        let (buffer, hits) = frame(&mut app, width, 30);
+        let name = find(&buffer, "Chest", 2).expect("Chest is on Home");
+        let level = find(&buffer, "Lv 1", name.y).expect("Chest shows its level");
+        assert_eq!(level.y, name.y, "level is on the muscle's row at {width}");
+        assert_eq!(hits.at(name), Some(MouseTarget::Muscle(Muscle::Chest)));
+        assert_eq!(hits.at(level), Some(MouseTarget::Level(Muscle::Chest)));
+        // The last pip is part of the level column too.
+        let last = Position::new(level.x + 11, level.y);
+        assert_eq!(hits.at(last), Some(MouseTarget::Level(Muscle::Chest)));
+
+        app.selected = Muscle::Lats;
+        mouse(&mut app, &hits, name, MouseAction::Click);
+        assert_eq!(app.selected, Muscle::Chest);
+        assert_eq!(app.overlay, None, "the name only selects");
+
+        app.selected = Muscle::Lats;
+        mouse(&mut app, &hits, level, MouseAction::Click);
+        assert_eq!(app.selected, Muscle::Chest);
+        assert_eq!(app.overlay, Some(Overlay::Growth(Muscle::Chest)));
+
+        let (_, hits) = frame(&mut app, width, 30);
+        assert_eq!(hits.at(Position::new(0, 0)), Some(MouseTarget::Backdrop));
+        mouse(&mut app, &hits, Position::new(0, 0), MouseAction::Click);
+        assert_eq!(app.overlay, None, "the backdrop closes it");
+    }
+}

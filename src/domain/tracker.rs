@@ -39,10 +39,6 @@ impl Tracker {
         self.target.unwrap_or_default()
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the growth screens that consume it come next")
-    )]
     /// `muscle`'s growth replayed over `start..=through`, with `current` as
     /// the week still in progress.
     pub fn growth(&self, muscle: Muscle, start: Week, through: Week, current: Week) -> Growth {

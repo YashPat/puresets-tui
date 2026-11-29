@@ -129,6 +129,51 @@ fn tabs() {
     }
 }
 
+/// Quads on target for 15 weeks and chest for the last 8, so Home shows
+/// muscles past Level 1 with some pips filled.
+#[test]
+fn home_with_growth_levels() {
+    assert_screens("home_levels", || {
+        let mut tracker = Tracker::new(Catalog::built_in().expect("bundled catalog parses"));
+        tracker.target = Some(Target::new(10).expect("10 is a valid target"));
+        let this_week = Week::containing(date(2026, 11, 4));
+        let mut week = this_week;
+        for _ in 0..15 {
+            week = week.previous();
+        }
+        tracker.first_week = Some(week);
+        for offset in 0..15 {
+            tracker
+                .log_sets(week, "Squat", 10)
+                .expect("Squat is in the catalog");
+            if offset >= 7 {
+                tracker
+                    .log_sets(week, "Bench Press", 10)
+                    .expect("Bench Press is in the catalog");
+            }
+            week = week.next();
+        }
+        tracker
+            .log_sets(this_week, "Bench Press", 4)
+            .expect("Bench Press is in the catalog");
+        App::new(
+            tracker,
+            date(2026, 11, 4),
+            Instant::now(),
+            "~/data.json".into(),
+        )
+    });
+}
+
+#[test]
+fn growth_overlay() {
+    assert_screens("growth_overlay", || {
+        let mut app = seeded_app();
+        press(&mut app, key(KeyCode::Char('i')));
+        app
+    });
+}
+
 #[test]
 fn untracked_muscles() {
     for tab in [Tab::Home, Tab::Insights, Tab::Settings] {

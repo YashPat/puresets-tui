@@ -3,7 +3,6 @@
 
 mod catalog;
 pub mod fuzzy;
-#[expect(dead_code, reason = "the growth screens that consume it come next")]
 mod growth;
 mod insights;
 mod log;
@@ -16,11 +15,12 @@ mod tracker;
 mod week;
 
 pub use catalog::{Catalog, Credit, Exercise, ExerciseDraft, Origin, Role};
+pub use growth::{Growth, WEEKS_PER_LEVEL};
 #[expect(
     unused_imports,
-    reason = "re-exported for the growth screens that come next"
+    reason = "re-exported for the weekly rows that come next"
 )]
-pub use growth::{Growth, GrowthWeek, WEEKS_PER_LEVEL, WeekKind};
+pub use growth::{GrowthWeek, WeekKind};
 pub use insights::{
     CategorySummary, Direction, DosePoint, Goal, Insights, Period, ProgressLevel, Target,
     dose_response, muscle_week_levels,

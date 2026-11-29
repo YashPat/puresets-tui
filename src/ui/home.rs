@@ -4,6 +4,7 @@ use ratatui::{
     Frame,
     crossterm::event::{KeyCode, KeyEvent},
     layout::{Constraint, Layout, Rect},
+    style::Style,
     text::{Line, Span},
     widgets::Paragraph,
 };
@@ -15,21 +16,27 @@ use super::{
 };
 use crate::{
     app::{App, Fill, MouseTarget},
-    domain::{Category, Muscle, ProgressLevel, Sets, Standing, Tally, Target},
+    domain::{Category, Muscle, ProgressLevel, Sets, Standing, Tally, Target, WEEKS_PER_LEVEL},
 };
 
 /// Width at which the categories are shown in two columns.
 const TWO_COLUMNS: u16 = 110;
 const NAME_WIDTH: usize = 14;
 /// Width the target is padded to in the `" / {target}"` column.
-const TARGET_PAD: usize = 3;
+const TARGET_PAD: usize = 2;
 /// Width of that whole column, which untracked rows leave blank.
 const TARGET_COLUMN_WIDTH: usize = " / ".len() + TARGET_PAD;
 /// "▸ " marker before the name.
 const MARKER_WIDTH: u16 = 2;
-/// " 12.5 / 12 " count column.
-const COUNT_WIDTH: u16 = 12;
-const STATUS_WIDTH: u16 = 12;
+/// " 12.5 / 12" count column.
+const COUNT_WIDTH: u16 = 11;
+/// " Lv 99 ●●●●●●●": a space, the level padded to its widest, a space, the pips.
+const STATUS_WIDTH: u16 = 1 + LEVEL_WIDTH + 1 + PIPS;
+/// One pip per hypertrophy week toward the next level.
+const PIPS: u16 = 7;
+const _: () = assert!(WEEKS_PER_LEVEL == 7, "the status column has a pip per week");
+/// "Lv 99", the widest level label.
+const LEVEL_WIDTH: u16 = 5;
 
 pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &mut App, hits: &mut HitMap, theme: Theme) {
     let [week_bar, _, content] = Layout::vertical([
@@ -70,8 +77,13 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &mut App, hits: &mut HitMap,
 }
 
 /// Makes each visible muscle row clickable across the column's width.
-fn add_muscle_hits(hits: &mut HitMap, area: Rect, muscles: &[(usize, Muscle)], scroll: u16) {
-    for &(line, muscle) in muscles {
+fn add_muscle_hits(hits: &mut HitMap, area: Rect, muscles: &[RowHit], scroll: u16) {
+    for &RowHit {
+        line,
+        muscle,
+        status,
+    } in muscles
+    {
         let Some(row) = line
             .checked_sub(usize::from(scroll))
             .and_then(|row| u16::try_from(row).ok())
@@ -85,6 +97,16 @@ fn add_muscle_hits(hits: &mut HitMap, area: Rect, muscles: &[(usize, Muscle)], s
             ..area
         };
         hits.add(row_area, MouseTarget::Muscle(muscle));
+        // Added after the row, so the level column wins where they overlap.
+        if let Some((offset, width)) = status {
+            let level_area = Rect {
+                x: area.x.saturating_add(offset),
+                width,
+                ..row_area
+            }
+            .intersection(row_area);
+            hits.add(level_area, MouseTarget::Level(muscle));
+        }
     }
 }
 
@@ -160,8 +182,17 @@ struct CategoryLines {
     lines: Vec<Line<'static>>,
     /// Index of the selected muscle's line, if it is in these categories.
     selected: Option<usize>,
-    /// The line each muscle sits on.
-    muscles: Vec<(usize, Muscle)>,
+    /// Where each muscle's row sits.
+    muscles: Vec<RowHit>,
+}
+
+/// Where a muscle's row and its clickable level column sit.
+#[derive(Debug, Clone, Copy)]
+struct RowHit {
+    line: usize,
+    muscle: Muscle,
+    /// The level column's `(x offset, width)` within the row, if tracked.
+    status: Option<(u16, u16)>,
 }
 
 fn category_lines(app: &App, categories: &[Category], width: u16, theme: Theme) -> CategoryLines {
@@ -176,20 +207,28 @@ fn category_lines(app: &App, categories: &[Category], width: u16, theme: Theme) 
         let tally = app.tracker.tally(app.week, category.muscles());
         lines.push(category_header(category, tally, theme));
         for muscle in category.muscles() {
-            rows.push((lines.len(), muscle));
             let row = if muscle == app.selected {
                 selected = Some(lines.len());
                 Row::Selected
             } else {
                 Row::Plain
             };
+            let growth = app.growth(muscle);
             let bar = Bar {
                 standing: app.tracker.standing(app.week, muscle),
                 sets: app.tracker.log.sets(app.week, muscle),
                 fill: app.bar_fill(muscle),
                 pulse: app.is_pulsing(muscle),
+                level: growth.level(),
+                progress: growth.progress(),
             };
-            lines.push(muscle_row(muscle, bar, target, row, width, theme));
+            let (line, status) = muscle_row(muscle, bar, target, row, width, theme);
+            rows.push(RowHit {
+                line: lines.len(),
+                muscle,
+                status,
+            });
+            lines.push(line);
         }
     }
     CategoryLines {
@@ -223,6 +262,9 @@ struct Bar {
     sets: Sets,
     fill: Fill,
     pulse: bool,
+    /// Growth level and hypertrophy weeks toward the next.
+    level: u32,
+    progress: u32,
 }
 
 fn muscle_row(
@@ -232,12 +274,14 @@ fn muscle_row(
         sets,
         fill,
         pulse,
+        level,
+        progress,
     }: Bar,
     target: Target,
     row: Row,
     width: u16,
     theme: Theme,
-) -> Line<'static> {
+) -> (Line<'static>, Option<(u16, u16)>) {
     let fixed = MARKER_WIDTH + u16::try_from(NAME_WIDTH).unwrap_or(14) + COUNT_WIDTH + STATUS_WIDTH;
     let bar_room = width.saturating_sub(fixed + 1);
     let tracked = standing.is_tracked();
@@ -273,19 +317,45 @@ fn muscle_row(
             format!("{:width$} untracked", "", width = TARGET_COLUMN_WIDTH),
             theme.dim(),
         ));
-        return Line::from(spans);
+        return (Line::from(spans), None);
     }
     spans.push(Span::styled(
         format!(" / {target:<TARGET_PAD$}"),
         theme.dim(),
     ));
-    let status_style = if pulse {
-        theme.pulse()
-    } else if standing.is_met() {
-        theme.success()
-    } else {
-        theme.dim()
+    let offset = u16::try_from(Line::from(spans.clone()).width()).unwrap_or(u16::MAX);
+    spans.push(Span::raw(" "));
+    let pulse = pulse.then(|| theme.pulse());
+    spans.extend(level_spans(level, progress, pulse, theme));
+    // The column starts after its leading space.
+    (
+        Line::from(spans),
+        Some((offset.saturating_add(1), STATUS_WIDTH - 1)),
+    )
+}
+
+/// "Lv 3 ●●○○○○○": the level, then a pip per hypertrophy week toward the next.
+///
+/// A `pulse` style, while the row flashes, overrides all three.
+fn level_spans(
+    level: u32,
+    progress: u32,
+    pulse: Option<Style>,
+    theme: Theme,
+) -> Vec<Span<'static>> {
+    let (label, filled, rest) = match pulse {
+        Some(style) => (style, style, style),
+        None => (theme.bold(), theme.success(), theme.dim()),
     };
-    spans.push(Span::styled(format!(" {standing}"), status_style));
-    Line::from(spans)
+    let name = format!("Lv {level}");
+    let pad = usize::from(LEVEL_WIDTH).saturating_sub(name.chars().count());
+    let pips = usize::from(PIPS);
+    let done = usize::try_from(progress).map_or(pips, |done| done.min(pips));
+    let todo = pips - done;
+    vec![
+        Span::styled(name, label),
+        Span::raw(" ".repeat(pad + 1)),
+        Span::styled("●".repeat(done), filled),
+        Span::styled("○".repeat(todo), rest),
+    ]
 }

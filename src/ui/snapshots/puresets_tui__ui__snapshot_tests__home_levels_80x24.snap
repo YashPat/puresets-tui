@@ -1,0 +1,28 @@
+---
+source: src/ui/snapshot_tests.rs
+expression: "render(&mut app, width, height)"
+---
+ PureSets    1 Home   2 Insights   3 Why   4 Settings         target 10 sets/wk
+
+  ‹ Week 45  Nov 2 – Nov 8 ›   this week            10 sets  ·  0/15 on target
+
+  PUSH  10 sets  ·  0/4 on target
+  ▸ Chest         ████████░░░░░░░░░░░░│░░░░░░    4 / 10 Lv 2  ●○○○○○○
+    Triceps       ████░░░░░░░░░░░░░░░░│░░░░░░    2 / 10 Lv 1  ○○○○○○○
+    Front Delts   ████████░░░░░░░░░░░░│░░░░░░    4 / 10 Lv 2  ●○○○○○○
+    Lateral Delts ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+
+  PULL  0 sets  ·  0/6 on target
+    Forearms      ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+    Biceps        ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+    Lats          ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+    Upper Back    ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+    Lower Back    ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+    Rear Delts    ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+
+  LEGS  0 sets  ·  0/4 on target
+    Quads         ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 3  ●○○○○○○
+    Glutes        ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 3  ●○○○○○○
+    Hamstrings    ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+    Calves        ░░░░░░░░░░░░░░░░░░░░│░░░░░░    0 / 10 Lv 1  ○○○○○○○
+ enter log  ·  j/k muscle  ·  h/l week  ·  +/- adjust  ·  ? help  ·  q quit
