@@ -1,10 +1,7 @@
 //! Rendering. Every function here draws from [`App`] state and the frame
 //! size; none of them changes data.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "consumed by ui::body, which lands next")
-)]
+mod body;
 mod body_data;
 mod home;
 mod insights;
