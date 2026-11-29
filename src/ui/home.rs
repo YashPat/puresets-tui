@@ -29,9 +29,11 @@ const TARGET_COLUMN_WIDTH: usize = " / ".len() + TARGET_PAD;
 /// "▸ " marker before the name.
 const MARKER_WIDTH: u16 = 2;
 /// " 12.5 / 12" count column.
-const COUNT_WIDTH: u16 = 11;
-/// " Lv 99 ●●●●●●●": a space, the level padded to its widest, a space, the pips.
-const STATUS_WIDTH: u16 = 1 + LEVEL_WIDTH + 1 + PIPS;
+const COUNT_WIDTH: u16 = 10;
+/// Gap between the target and the level column.
+const STATUS_GAP: u16 = 2;
+/// "  Lv 99 ●●●●●●●": the gap, the level padded to its widest, a space, the pips.
+const STATUS_WIDTH: u16 = STATUS_GAP + LEVEL_WIDTH + 1 + PIPS;
 /// One pip per hypertrophy week toward the next level.
 const PIPS: u16 = 7;
 const _: () = assert!(WEEKS_PER_LEVEL == 7, "the status column has a pip per week");
@@ -324,13 +326,13 @@ fn muscle_row(
         theme.dim(),
     ));
     let offset = u16::try_from(Line::from(spans.clone()).width()).unwrap_or(u16::MAX);
-    spans.push(Span::raw(" "));
+    spans.push(Span::raw(" ".repeat(usize::from(STATUS_GAP))));
     let pulse = pulse.then(|| theme.pulse());
     spans.extend(level_spans(level, progress, pulse, theme));
-    // The column starts after its leading space.
+    // The column starts after its leading gap.
     (
         Line::from(spans),
-        Some((offset.saturating_add(1), STATUS_WIDTH - 1)),
+        Some((offset.saturating_add(STATUS_GAP), STATUS_WIDTH - STATUS_GAP)),
     )
 }
 
@@ -358,4 +360,28 @@ fn level_spans(
         Span::styled("●".repeat(done), filled),
         Span::styled("○".repeat(todo), rest),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(level: u32) -> String {
+        level_spans(level, 3, None, Theme::MONO)
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect()
+    }
+
+    #[test]
+    fn pips_start_in_the_same_column_whatever_the_level_digits() {
+        let column = |level| text(level).chars().position(|c| matches!(c, '●' | '○'));
+        assert_eq!(column(1), column(10));
+        assert_eq!(column(10), column(99));
+        assert_eq!(
+            text(99),
+            "Lv 99 ●●●○○○○",
+            "one space minimum before the pips"
+        );
+    }
 }

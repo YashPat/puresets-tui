@@ -507,8 +507,18 @@ fn clicking_the_level_column_opens_the_growth_overlay() {
         assert_eq!(hits.at(name), Some(MouseTarget::Muscle(Muscle::Chest)));
         assert_eq!(hits.at(level), Some(MouseTarget::Level(Muscle::Chest)));
         // The last pip is part of the level column too.
-        let last = Position::new(level.x + 11, level.y);
+        let is_pip = |x: u16| matches!(buffer[(x, level.y)].symbol(), "●" | "○");
+        let first_pip = (level.x..buffer.area.width)
+            .find(|&x| is_pip(x))
+            .expect("the level is followed by pips");
+        let last_pip = (first_pip..buffer.area.width)
+            .take_while(|&x| is_pip(x))
+            .last()
+            .expect("at least one pip");
+        let last = Position::new(last_pip, level.y);
         assert_eq!(hits.at(last), Some(MouseTarget::Level(Muscle::Chest)));
+        let past = Position::new(last_pip + 1, level.y);
+        assert!(!matches!(hits.at(past), Some(MouseTarget::Level(_))));
 
         app.selected = Muscle::Lats;
         mouse(&mut app, &hits, name, MouseAction::Click);

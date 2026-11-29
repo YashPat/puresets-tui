@@ -1,4 +1,4 @@
-//! Modal overlays: first-run onboarding and the keyboard help.
+//! Modal overlays: first-run onboarding, the keyboard help and the growth quick view.
 
 use ratatui::{
     Frame,
