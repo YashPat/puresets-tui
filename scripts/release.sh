@@ -81,3 +81,24 @@ echo "release: installed $("${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/b
 git push --quiet --atomic origin main "$tag" \
   || die "installed $tag, but pushing failed; run: git push --atomic origin main $tag"
 echo "release: pushed main and $tag"
+
+# --- Wait for CI -------------------------------------------------------------
+# Local checks can miss what CI catches, so a release isn't done until CI
+# passes on the pushed commit.
+if command -v gh >/dev/null; then
+  sha=$(git rev-parse HEAD)
+  echo "release: waiting for CI on ${sha:0:7}"
+  run=""
+  for _ in $(seq 30); do
+    run=$(gh run list --commit "$sha" --workflow CI --limit 1 \
+      --json databaseId --jq '.[0].databaseId // empty')
+    [[ -n "$run" ]] && break
+    sleep 2
+  done
+  [[ -n "$run" ]] || die "no CI run appeared for $sha; check: gh run list"
+  gh run watch "$run" --exit-status >/dev/null \
+    || die "CI failed for $tag: gh run view $run --log-failed"
+  echo "release: CI passed"
+else
+  echo "release: gh not found; check CI by hand before calling $tag done"
+fi

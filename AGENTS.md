@@ -12,6 +12,12 @@ Terminal version of PureSets, a minimalist gym tracker built around weekly hard 
 
 - Rust (edition 2024), [ratatui](https://ratatui.rs) + crossterm, color-eyre for errors.
 - Lints are in `Cargo.toml` (`[lints]`) and `clippy.toml`; CI-strict: `cargo clippy --all-targets -- -D warnings`.
+- Toolchain is pinned in `rust-toolchain.toml` (rustup) and in `.github/workflows/ci.yml`; bump both together so local clippy matches CI.
+
+## CI
+
+- After every push, watch the CI run (`gh run watch <id> --exit-status`). If it fails, read `gh run view <id> --log-failed`, fix it, push, and watch again. Work isn't done until CI is green; don't wait for the user to notice.
+- `scripts/release.sh` waits for CI itself and exits non-zero if it fails.
 
 ## Installed vs development copy
 

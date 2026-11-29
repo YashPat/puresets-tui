@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Pinned so a new stable release's lints can't break CI unannounced.
-      # Bump deliberately, fixing any new clippy findings in the same commit.
+      # Bump deliberately, fixing any new clippy findings in the same commit,
+      # and bump rust-toolchain.toml to match so local clippy stays identical.
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
