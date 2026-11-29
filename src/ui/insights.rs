@@ -14,11 +14,14 @@ use ratatui::{
 use super::{
     HitMap,
     theme::Theme,
-    widgets::{fit, set_bar, set_bar_width, span_areas, sparkline},
+    widgets::{fill_bar, fit, set_bar_width, span_areas, sparkline},
 };
 use crate::{
-    app::{App, MouseTarget},
-    domain::{CategorySummary, Insights, Period, ProgressLevel, Sets, Target, muscle_week_levels},
+    app::{App, Fill, MouseTarget, scale},
+    domain::{
+        Category, CategorySummary, Insights, Period, ProgressLevel, Sets, Target,
+        muscle_week_levels,
+    },
 };
 
 const NAME: usize = 14;
@@ -65,7 +68,7 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, the
     for (period, label) in Period::ALL.into_iter().zip(labels.iter().step_by(2)) {
         hits.add(*label, MouseTarget::Period(period));
     }
-    draw_cards(frame, cards, &insights, target, card_rows, theme);
+    draw_cards(frame, cards, app, &insights, card_rows, theme);
 
     if body.width >= HISTORY_MIN_WIDTH * 2 {
         let [muscles, _, history] = Layout::horizontal([
@@ -130,11 +133,12 @@ fn period_spans(period: Period, theme: Theme) -> Vec<Span<'static>> {
 fn draw_cards(
     frame: &mut Frame<'_>,
     area: Rect,
+    app: &App,
     insights: &Insights,
-    target: Target,
     rows: u16,
     theme: Theme,
 ) {
+    let target = app.target();
     let row_areas =
         Layout::vertical(vec![Constraint::Length(CARD_HEIGHT); usize::from(rows)]).split(area);
     let per_row = insights.categories.len() / usize::from(rows);
@@ -146,7 +150,12 @@ fn draw_cards(
             .spacing(2)
             .split(*row);
         for (cell, summary) in cells.iter().zip(chunk) {
-            draw_card(frame, *cell, summary, target, theme);
+            let index = Category::ALL
+                .iter()
+                .position(|&category| category == summary.category)
+                .unwrap_or(0);
+            let progress = app.insights_progress(index);
+            draw_card(frame, *cell, summary, target, progress, theme);
         }
     }
 }
@@ -156,6 +165,7 @@ fn draw_card(
     area: Rect,
     summary: &CategorySummary,
     target: Target,
+    progress: u32,
     theme: Theme,
 ) {
     let block = Block::new()
@@ -173,7 +183,8 @@ fn draw_card(
     let width = usize::from(inner.width);
     let (bar, progress, below) = match summary.completion {
         Some(completion) => {
-            let filled = width * usize::from(completion.min(100)) / 100;
+            let full = u64::try_from(width * usize::from(completion.min(100)) / 100).unwrap_or(0);
+            let filled = usize::try_from(scale(full, progress)).unwrap_or(width);
             let level_style = theme.level(ProgressLevel::of(summary.average, target));
             let below = match summary.below_target {
                 0 => Span::styled("✓ all on target", theme.success()),
@@ -246,7 +257,7 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
     } else {
         lines.push(Line::raw(""));
     }
-    for (muscle, sets) in insights.ranked() {
+    for (row, (muscle, sets)) in insights.ranked().into_iter().enumerate() {
         let standing = app.tracker.standing_for(muscle, sets);
         let tracked = standing.is_tracked();
         let name_style = if tracked { theme.text() } else { theme.dim() };
@@ -267,7 +278,9 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
             spans.push(Span::raw(" "));
         }
         if show_bar {
-            let bar = set_bar(sets, target, bar_room, theme);
+            let fill = Fill::from(sets).scaled(app.insights_progress(row));
+            let level = ProgressLevel::of(sets, target);
+            let bar = fill_bar(fill, level, target, bar_room, theme);
             if tracked {
                 spans.extend(bar);
             } else {
@@ -295,18 +308,28 @@ fn draw_ranked(frame: &mut Frame<'_>, area: Rect, app: &App, insights: &Insights
 
 fn draw_history(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
     let weeks: Vec<_> = app.current_week().trailing(HISTORY_WEEKS).collect();
+    // Values are in half sets, so a growing bar moves smoothly; the fixed
+    // maximum keeps them in scale while they grow.
+    let most = weeks
+        .iter()
+        .map(|&week| u64::from(app.tracker.log.week_total(week).halves()))
+        .max()
+        .unwrap_or(0)
+        .max(1);
     let bars: Vec<Bar<'_>> = weeks
         .iter()
         .rev()
-        .map(|&week| {
+        .enumerate()
+        .map(|(index, &week)| {
             let total = app.tracker.log.week_total(week);
+            let value = scale(u64::from(total.halves()), app.insights_progress(index));
             let style: Style = if week == app.current_week() {
                 theme.accent()
             } else {
                 theme.text()
             };
             Bar::default()
-                .value(u64::from(total.halves() / 2))
+                .value(value)
                 .text_value(String::new())
                 .label(Line::from(format!("{}", week.number())))
                 .style(style)
@@ -329,6 +352,7 @@ fn draw_history(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
         .data(BarGroup::default().bars(&bars))
         .bar_width(bar_width)
         .bar_gap(1)
+        .max(most)
         .bar_style(theme.text());
     frame.render_widget(chart_widget, chart);
 
@@ -422,7 +446,14 @@ fn draw_heatmap(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
             theme.dim()
         };
         let mut spans = vec![Span::styled(fit(muscle.name(), NAME + 1), name_style)];
-        spans.extend(levels.into_iter().map(|level| heat_span(level, theme)));
+        // Columns wipe in from the left, each as it passes halfway.
+        spans.extend(levels.into_iter().enumerate().map(|(column, level)| {
+            if app.insights_progress(column) >= 500 {
+                heat_span(level, theme)
+            } else {
+                Span::raw(" ".repeat(HEATMAP_CELL))
+            }
+        }));
         lines.push(Line::from(spans));
     }
 

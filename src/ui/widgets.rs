@@ -46,16 +46,10 @@ const PARTIAL: [&str; 7] = ["▏", "▎", "▍", "▌", "▋", "▊", "▉"];
 
 /// A segmented progress bar: one segment per set, a `│` after the target.
 ///
-/// Uses two cells per set when `width` allows, otherwise one. Half sets are
-/// drawn as a half block. Fill colour shows the progress level, but the
-/// numbers beside the bar carry the same information.
-pub fn set_bar(sets: Sets, target: Target, width: u16, theme: Theme) -> Vec<Span<'static>> {
-    let level = ProgressLevel::of(sets, target);
-    fill_bar(Fill::from(sets), level, target, width, theme)
-}
-
-/// [`set_bar`] filled to `fill`, which falls between half sets while the bar
-/// moves; a partly filled cell is drawn as an eighth block.
+/// Uses two cells per set when `width` allows, otherwise one. `fill` falls
+/// between half sets while the bar moves; a partly filled cell is drawn as an
+/// eighth block. Fill colour shows the progress level, but the numbers
+/// beside the bar carry the same information.
 pub fn fill_bar(
     fill: Fill,
     level: ProgressLevel,
@@ -100,7 +94,7 @@ pub fn fill_bar(
     spans
 }
 
-/// Width of [`set_bar`] for a target, given the space available.
+/// Width of [`fill_bar`] for a target, given the space available.
 pub fn set_bar_width(target: Target, available: u16) -> u16 {
     let segments = u16::from(target.get()) + u16::try_from(BAR_BUFFER).unwrap_or(3);
     if available > segments * 2 {
@@ -299,15 +293,12 @@ mod tests {
     use super::*;
 
     fn bar(halves: u32, target: u8, width: u16) -> String {
-        set_bar(
-            Sets::from_halves(halves),
-            Target::new(target).unwrap(),
-            width,
-            Theme::MONO,
-        )
-        .iter()
-        .map(|span| span.content.as_ref())
-        .collect()
+        let (sets, target) = (Sets::from_halves(halves), Target::new(target).unwrap());
+        let level = ProgressLevel::of(sets, target);
+        fill_bar(Fill::from(sets), level, target, width, Theme::MONO)
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect()
     }
 
     #[test]

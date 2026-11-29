@@ -12,7 +12,7 @@ use jiff::civil::Date;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 pub use log_sheet::{CreateForm, Field, LogSheet, MAX_SETS, NoteEditor, PickRow, SetCount, Step};
-pub use motion::{Fill, Motion};
+pub use motion::{Fill, Motion, scale};
 pub use text_input::TextInput;
 
 use crate::domain::{
@@ -20,7 +20,7 @@ use crate::domain::{
     WeekSets,
 };
 use log_sheet::SheetEvent;
-use motion::{INTRO_DURATION, Reached, Transitions, Tween};
+use motion::{INTRO_DURATION, Reached, Reveal, Transitions, Tween};
 
 const TOAST_DURATION: Duration = Duration::from_secs(4);
 /// How long a new toast takes to slide in.
@@ -175,6 +175,8 @@ pub struct App {
     transitions: Transitions,
     /// The header logo building on launch, unless motion is off.
     intro: Option<Tween>,
+    /// Insights' graphics growing in after opening the tab or a new period.
+    insights_reveal: Option<Reveal>,
     dirty: bool,
     quit: bool,
 }
@@ -203,6 +205,7 @@ impl App {
             undo: Vec::new(),
             transitions: Transitions::default(),
             intro: None,
+            insights_reveal: None,
             dirty: false,
             quit: false,
         }
@@ -251,6 +254,9 @@ impl App {
         self.transitions.is_running(now)
             || self.intro.is_some_and(|intro| intro.is_running(now))
             || self
+                .insights_reveal
+                .is_some_and(|reveal| reveal.is_running(now))
+            || self
                 .toast
                 .as_ref()
                 .and_then(|toast| toast.reveal)
@@ -280,6 +286,34 @@ impl App {
         self.intro.map_or(1000, |intro| intro.eased(self.now))
     }
 
+    /// How far item `index` of the Insights graphics has grown in, in
+    /// thousandths; whole once the reveal is over or never played.
+    pub fn insights_progress(&self, index: usize) -> u32 {
+        self.insights_reveal
+            .map_or(1000, |reveal| reveal.at(index, self.now))
+    }
+
+    /// Switches tab; opening Insights grows its graphics in.
+    pub fn show_tab(&mut self, tab: Tab) {
+        if tab == Tab::Insights && self.tab != tab {
+            self.reveal_insights();
+        }
+        self.tab = tab;
+    }
+
+    fn show_period(&mut self, period: Period) {
+        if period != self.period {
+            self.period = period;
+            self.reveal_insights();
+        }
+    }
+
+    fn reveal_insights(&mut self) {
+        if self.motion == Motion::On {
+            self.insights_reveal = Some(Reveal::new(self.now));
+        }
+    }
+
     /// Whether a muscle's row on Home is flashing for reaching the target.
     pub fn is_pulsing(&self, muscle: Muscle) -> bool {
         self.transitions.is_pulsing(self.week, muscle, self.now)
@@ -298,6 +332,12 @@ impl App {
         self.transitions.settle(now);
         if self.intro.is_some_and(|intro| !intro.is_running(now)) {
             self.intro = None;
+        }
+        if self
+            .insights_reveal
+            .is_some_and(|reveal| !reveal.is_running(now))
+        {
+            self.insights_reveal = None;
         }
         if self
             .toast
@@ -358,14 +398,14 @@ impl App {
         match key.code {
             KeyCode::Char('q') => self.quit = true,
             KeyCode::Char('?') => self.overlay = Some(Overlay::Help),
-            KeyCode::Tab => self.tab = self.tab.offset(1),
-            KeyCode::BackTab => self.tab = self.tab.offset(Tab::ALL.len() - 1),
+            KeyCode::Tab => self.show_tab(self.tab.offset(1)),
+            KeyCode::BackTab => self.show_tab(self.tab.offset(Tab::ALL.len() - 1)),
             KeyCode::Char(c @ '1'..='4') => {
                 let index = c
                     .to_digit(10)
                     .and_then(|d| usize::try_from(d).ok())
                     .unwrap_or(1);
-                self.tab = Tab::ALL[index - 1];
+                self.show_tab(Tab::ALL[index - 1]);
             }
             _ => match self.tab {
                 Tab::Home => self.home_key(key),
@@ -396,7 +436,7 @@ impl App {
             return;
         }
         match (target, action) {
-            (MouseTarget::Tab(tab), MouseAction::Click) => self.tab = tab,
+            (MouseTarget::Tab(tab), MouseAction::Click) => self.show_tab(tab),
             (MouseTarget::Level(muscle), MouseAction::Click) if self.tab == Tab::Home => {
                 self.selected = muscle;
                 self.overlay = Some(Overlay::Growth(muscle));
@@ -410,7 +450,7 @@ impl App {
                 }
             }
             (MouseTarget::Period(period), MouseAction::Click) if self.tab == Tab::Insights => {
-                self.period = period;
+                self.show_period(period);
             }
             (MouseTarget::TrackMuscle(muscle), MouseAction::Click) if self.tab == Tab::Settings => {
                 self.settings_muscle = muscle;
@@ -578,8 +618,8 @@ impl App {
 
     fn insights_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Left | KeyCode::Char('h') => self.period = self.period.previous(),
-            KeyCode::Right | KeyCode::Char('l') => self.period = self.period.next(),
+            KeyCode::Left | KeyCode::Char('h') => self.show_period(self.period.previous()),
+            KeyCode::Right | KeyCode::Char('l') => self.show_period(self.period.next()),
             _ => {}
         }
     }
@@ -1207,6 +1247,33 @@ mod tests {
         still.play_intro();
         assert!(!still.is_animating());
         assert_eq!(still.intro_progress(), 1000);
+    }
+
+    #[test]
+    fn opening_insights_or_a_new_period_grows_its_graphics_in() {
+        let mut app = onboarded();
+        app.toast = None;
+        let start = app.now;
+        let today = date(2026, 11, 1);
+        press(&mut app, &[KeyCode::Char('2')]);
+        assert!(app.is_animating());
+        assert_eq!(app.insights_progress(0), 0);
+
+        app.tick(start + Duration::from_secs(2), today);
+        assert!(!app.is_animating());
+        assert_eq!(app.insights_progress(0), 1000);
+        press(&mut app, &[KeyCode::Char('2')]);
+        assert!(!app.is_animating(), "already on Insights");
+
+        press(&mut app, &[KeyCode::Char('l')]);
+        assert!(app.is_animating(), "a new period grows in again");
+
+        let mut still = onboarded();
+        still.toast = None;
+        still.motion = Motion::Off;
+        press(&mut still, &[KeyCode::Char('2'), KeyCode::Char('l')]);
+        assert!(!still.is_animating());
+        assert_eq!(still.insights_progress(0), 1000);
     }
 
     #[test]

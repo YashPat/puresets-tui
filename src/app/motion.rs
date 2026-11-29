@@ -94,6 +94,44 @@ impl From<Sets> for Fill {
     }
 }
 
+impl Fill {
+    /// `progress` thousandths of the way from empty to `self`.
+    pub fn scaled(self, progress: u32) -> Self {
+        Self::default().toward(self, progress)
+    }
+}
+
+/// Scales `value` by `progress` thousandths.
+pub fn scale(value: u64, progress: u32) -> u64 {
+    value * u64::from(progress.min(WHOLE)) / u64::from(WHOLE)
+}
+
+/// A screen's graphics growing in from empty, the item at `index` starting
+/// [`CASCADE_STAGGER`] after the one before it, like a Home cascade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reveal {
+    start: Instant,
+}
+
+impl Reveal {
+    /// Items past this index start with the last one.
+    const LAST: u32 = 14;
+
+    pub const fn new(start: Instant) -> Self {
+        Self { start }
+    }
+
+    /// Eased progress of item `index` at `now`, in thousandths.
+    pub fn at(self, index: usize, now: Instant) -> u32 {
+        let index = u32::try_from(index).unwrap_or(Self::LAST).min(Self::LAST);
+        Tween::new(self.start + CASCADE_STAGGER * index, CASCADE_DURATION).eased(now)
+    }
+
+    pub fn is_running(self, now: Instant) -> bool {
+        now < self.start + CASCADE_STAGGER * Self::LAST + CASCADE_DURATION
+    }
+}
+
 /// A bar growing or shrinking from `from` to the muscle's current sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct BarMove {
@@ -331,6 +369,25 @@ mod tests {
         assert!(moves.is_running(last_start + CASCADE_DURATION / 2));
         assert!(!moves.is_running(end));
         assert_eq!(at(Muscle::ALL[13], end), Fill::from(Sets::whole(4)));
+    }
+
+    #[test]
+    fn a_reveal_staggers_items_and_ends() {
+        let start = Instant::now();
+        let reveal = Reveal::new(start);
+        assert_eq!(reveal.at(0, start), 0);
+        let soon = start + CASCADE_STAGGER;
+        assert!(reveal.at(0, soon) > 0, "the first item moves first");
+        assert_eq!(reveal.at(3, soon), 0, "later items wait their turn");
+        let end = start + CASCADE_STAGGER * Reveal::LAST + CASCADE_DURATION;
+        assert!(reveal.is_running(start + CASCADE_DURATION));
+        assert!(!reveal.is_running(end));
+        assert_eq!(reveal.at(99, end), WHOLE, "far items finish with the last");
+        assert_eq!(
+            Fill::from(Sets::whole(4)).scaled(500),
+            Fill::from(Sets::whole(2))
+        );
+        assert_eq!(scale(10, 500), 5);
     }
 
     #[test]
