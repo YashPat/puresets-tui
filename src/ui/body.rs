@@ -2,12 +2,28 @@
 //! its bar.
 #![cfg_attr(
     not(test),
-    expect(dead_code, reason = "drawn from Home once body::draw lands")
+    expect(dead_code, reason = "drawn from Home in the next commit")
 )]
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use super::body_data::{BACK, FRONT, Region};
+use ratatui::{Frame, layout::Rect, style::Style, text::Line};
+
+use super::{
+    body_data::{BACK, FRONT, Region},
+    theme::Theme,
+};
+use crate::{
+    app::App,
+    domain::{Muscle, ProgressLevel, Sets, Standing, Target},
+};
+
+/// Fewest rows (label row included) the figures are drawn in; below this
+/// they are left out.
+pub const MIN_ROWS: u16 = 12;
+
+/// Columns between the front and back figures.
+const GAP: u16 = 6;
 
 /// `Cell::region` for silhouette fill: body tone between and around muscles.
 pub const BODY: usize = usize::MAX;
@@ -31,6 +47,92 @@ const DOTS: [(usize, usize, u8); 8] = [
     (0, 3, 0x40),
     (1, 3, 0x80),
 ];
+
+/// Draws the front and back figures side by side, as large as `area` allows,
+/// with a label row above. Draws nothing when they don't fit at
+/// [`MIN_ROWS`].
+pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
+    let Some(placed) = place(area) else {
+        return;
+    };
+    for (label, rect) in [("FRONT", placed.front), ("BACK", placed.back)] {
+        let label_area = Rect::new(rect.x, area.y, rect.width, 1);
+        frame.render_widget(Line::styled(label, theme.dim()).centered(), label_area);
+    }
+    for (view, rect) in [(View::Front, placed.front), (View::Back, placed.back)] {
+        let figure = cached(view, placed.rows);
+        let styles: Vec<Style> = view
+            .regions()
+            .iter()
+            .map(|region| {
+                let Some(muscle) = region.muscle else {
+                    return theme.track();
+                };
+                let sets = app.tracker.log.sets(app.week, muscle);
+                let standing = app.tracker.standing(app.week, muscle);
+                muscle_style(Some(muscle), sets, standing, app.target(), theme)
+            })
+            .collect();
+        let buf = frame.buffer_mut();
+        for y in 0..figure.height {
+            for x in 0..figure.width {
+                let Some(cell) = figure.cell(x, y) else {
+                    continue;
+                };
+                let style = styles.get(cell.region).copied().unwrap_or(theme.track());
+                buf[(rect.x + x, rect.y + y)]
+                    .set_char(cell.glyph)
+                    .set_style(style);
+            }
+        }
+    }
+}
+
+/// Where the two figures go inside an area.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Placement {
+    /// Figure height in cells, below the label row.
+    rows: u16,
+    front: Rect,
+    back: Rect,
+}
+
+/// The tallest figures that fit `area` below one label row, centred
+/// horizontally, or `None` if even [`MIN_ROWS`] doesn't fit.
+fn place(area: Rect) -> Option<Placement> {
+    let widths = |rows| (cell_width(FRONT, rows), cell_width(BACK, rows));
+    let rows = (MIN_ROWS - 1..area.height).rev().find(|&rows| {
+        let (front, back) = widths(rows);
+        front + back + GAP <= area.width
+    })?;
+    let (front_w, back_w) = widths(rows);
+    let x = area.x + (area.width - (front_w + back_w + GAP)) / 2;
+    let y = area.y + 1;
+    Some(Placement {
+        rows,
+        front: Rect::new(x, y, front_w, rows),
+        back: Rect::new(x + front_w + GAP, y, back_w, rows),
+    })
+}
+
+/// The bar's colour: progress level when tracked and trained, dim for an
+/// untouched or untracked muscle (`standing` says which), track tone for the
+/// rest of the body.
+fn muscle_style(
+    muscle: Option<Muscle>,
+    sets: Sets,
+    standing: Standing,
+    target: Target,
+    theme: Theme,
+) -> Style {
+    if muscle.is_none() {
+        return theme.track();
+    }
+    if sets.is_zero() || !standing.is_tracked() {
+        return theme.dim();
+    }
+    theme.level(ProgressLevel::of(sets, target))
+}
 
 /// Which body figure.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -327,7 +429,146 @@ fn dot_labels(regions: &[Region], rows: u16) -> Vec<Vec<Option<usize>>> {
 
 #[cfg(test)]
 mod tests {
+    use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
+
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+
     use super::*;
+    use crate::{
+        domain::ThemeChoice,
+        ui::{ColorSupport, snapshot_tests::seeded_app},
+    };
+
+    /// A full-colour theme, so dim, track and each level differ by colour.
+    fn rgb() -> Theme {
+        Theme::new(ColorSupport::TrueColor, ThemeChoice::Dark, None)
+    }
+
+    fn render(app: &App, area: Rect) -> Buffer {
+        let mut terminal = Terminal::new(TestBackend::new(area.width, area.height))
+            .expect("test backend never fails");
+        terminal
+            .draw(|frame| draw(frame, area, app, rgb()))
+            .expect("drawing to a test backend never fails");
+        terminal.backend().buffer().clone()
+    }
+
+    #[test]
+    fn style_matches_bar() {
+        let theme = rgb();
+        let target = Target::new(10).expect("10 is a valid target");
+        let style = |muscle, sets, standing| {
+            muscle_style(muscle, Sets::whole(sets), standing, target, theme)
+        };
+        let tracked = Standing::OnTarget;
+        assert_eq!(style(None, 8, tracked), theme.track());
+        assert_eq!(style(Some(Muscle::Chest), 0, tracked), theme.dim());
+        assert_eq!(
+            style(Some(Muscle::Chest), 8, Standing::Untracked),
+            theme.dim()
+        );
+        assert_eq!(
+            style(Some(Muscle::Chest), 8, tracked),
+            theme.level(ProgressLevel::Good)
+        );
+        assert_eq!(
+            style(Some(Muscle::Chest), 14, tracked),
+            theme.level(ProgressLevel::Overkill)
+        );
+    }
+
+    #[test]
+    fn tiny_area_draws_nothing() {
+        let app = seeded_app();
+        for area in [
+            Rect::new(0, 0, 20, 12),
+            Rect::new(0, 0, 120, 11),
+            Rect::new(0, 0, 0, 0),
+        ] {
+            let buffer = render(&app, area);
+            assert!(
+                buffer.content.iter().all(|c| c.symbol() == " "),
+                "{area:?} drew something"
+            );
+        }
+    }
+
+    #[test]
+    fn untracked_muscle_is_dim() {
+        let mut app = seeded_app();
+        app.tracker
+            .tracked
+            .toggle(Muscle::Chest)
+            .expect("others stay tracked");
+        let area = Rect::new(0, 0, 120, 18);
+        let buffer = render(&app, area);
+        let (x, y) = chest_cell(area);
+        assert_eq!(buffer[(x, y)].style().fg, rgb().dim().fg);
+    }
+
+    #[test]
+    fn past_week_uses_shown_week() {
+        let mut app = seeded_app();
+        let area = Rect::new(0, 0, 120, 18);
+        let (x, y) = chest_cell(area);
+        let now = render(&app, area)[(x, y)].style();
+        let level = |app: &App| {
+            ProgressLevel::of(app.tracker.log.sets(app.week, Muscle::Chest), app.target())
+        };
+        let this_week = level(&app);
+        while level(&app) == this_week {
+            app.handle_key(KeyEvent::from(KeyCode::Char('h')));
+        }
+        let then = render(&app, area)[(x, y)].style();
+        assert_ne!(now.fg, then.fg, "chest colour should follow the shown week");
+        assert_eq!(then.fg, rgb().level(level(&app)).fg);
+    }
+
+    #[test]
+    fn figures_fit_and_centre() {
+        let app = seeded_app();
+        let area = Rect::new(0, 0, 120, 18);
+        let buffer = render(&app, area);
+        let row0: String = (0..area.width).map(|x| buffer[(x, 0)].symbol()).collect();
+        assert!(
+            row0.contains("FRONT") && row0.contains("BACK"),
+            "labels on row 0: {row0:?}"
+        );
+        let placed = place(area).expect("120x18 fits both figures");
+        assert_eq!(placed.rows, 17);
+        let left = placed.front.x - area.x;
+        let right = area.right() - placed.back.right();
+        assert!(left.abs_diff(right) <= 1, "centred: {left} vs {right}");
+        let lit = |x, y| {
+            buffer[(x, y)]
+                .symbol()
+                .chars()
+                .next()
+                .is_some_and(|c| ('\u{2801}'..='\u{28ff}').contains(&c))
+        };
+        assert!(
+            (0..area.width).any(|x| (1..area.height).any(|y| lit(x, y))),
+            "figures drawn"
+        );
+    }
+
+    /// A cell of the front figure painted for Chest.
+    fn chest_cell(area: Rect) -> (u16, u16) {
+        let placed = place(area).expect("area fits both figures");
+        let figure = cached(View::Front, placed.rows);
+        for y in 0..figure.height {
+            for x in 0..figure.width {
+                if let Some(cell) = figure.cell(x, y)
+                    && FRONT
+                        .get(cell.region)
+                        .is_some_and(|r| r.muscle == Some(Muscle::Chest))
+                {
+                    return (placed.front.x + x, placed.front.y + y);
+                }
+            }
+        }
+        panic!("no chest cell");
+    }
 
     const DOT_BITS: [(usize, usize, u32); 8] = [
         (0, 0, 0x01),
