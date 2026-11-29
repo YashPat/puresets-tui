@@ -10,7 +10,7 @@ use ratatui::{
 };
 
 use super::{
-    HitMap,
+    HitMap, body,
     theme::Theme,
     widgets::{Row, fill_bar, fit, set_bar_width, span_areas},
 };
@@ -69,13 +69,33 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &mut App, hits: &mut HitMap,
         add_muscle_hits(hits, right, &right_lines.muscles, scroll);
         frame.render_widget(Paragraph::new(left_lines.lines).scroll((scroll, 0)), left);
         frame.render_widget(Paragraph::new(right_lines.lines).scroll((scroll, 0)), right);
+        draw_body_below(frame, content, height, app, theme);
     } else {
         let lines = category_lines(app, &Category::ALL, content.width, theme);
         let height = lines.lines.len();
         let scroll = scroll_to(app, lines.selected.unwrap_or(0), height, content.height);
         add_muscle_hits(hits, content, &lines.muscles, scroll);
         frame.render_widget(Paragraph::new(lines.lines).scroll((scroll, 0)), content);
+        draw_body_below(frame, content, height, app, theme);
     }
+}
+
+/// The body figures, in the rows the bars leave free after one blank row.
+/// When the bars scroll there are none, and nothing is drawn.
+fn draw_body_below(frame: &mut Frame<'_>, content: Rect, used: usize, app: &App, theme: Theme) {
+    let used = u16::try_from(used).unwrap_or(u16::MAX).saturating_add(1);
+    let Some(free) = content.height.checked_sub(used) else {
+        return;
+    };
+    if free < body::MIN_ROWS {
+        return;
+    }
+    let area = Rect {
+        y: content.y + used,
+        height: free,
+        ..content
+    };
+    body::draw(frame, area, app, theme);
 }
 
 /// Makes each visible muscle row clickable across the column's width.
