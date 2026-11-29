@@ -128,6 +128,26 @@ fn philosophy(theme: Theme) -> Vec<Line<'static>> {
             "Primary movers get one set per set performed. Secondary movers get half, \
              because they help but are not the main target.",
         ),
+        blank(),
+        heading("Growth levels"),
+        blank(),
+        body(
+            "Every muscle starts at Level 1. Seven hypertrophy weeks, weeks where it hits \
+             your target, take it to the next level. They do not have to be in a row.",
+        ),
+        blank(),
+        body(
+            "Missing one week is a deload: progress pauses, nothing is lost. Miss two or \
+             more weeks in a row and each extra week costs one hypertrophy week. Levels \
+             never go down.",
+        ),
+        blank(),
+        body("Press i on Home, or click a level, to see a muscle's recent weeks."),
+        blank(),
+        body(
+            "Levels are a nudge to stay consistent, not a measure of how much muscle you \
+             have built.",
+        ),
     ]
 }
 
