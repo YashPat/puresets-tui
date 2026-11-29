@@ -20,7 +20,7 @@ use crate::domain::{
     WeekSets,
 };
 use log_sheet::SheetEvent;
-use motion::{Reached, Transitions, Tween};
+use motion::{INTRO_DURATION, Reached, Transitions, Tween};
 
 const TOAST_DURATION: Duration = Duration::from_secs(4);
 /// How long a new toast takes to slide in.
@@ -173,6 +173,8 @@ pub struct App {
     undo: Vec<UndoEntry>,
     /// Home bars moving to a new count and rows flashing for the target.
     transitions: Transitions,
+    /// The header logo building on launch, unless motion is off.
+    intro: Option<Tween>,
     dirty: bool,
     quit: bool,
 }
@@ -200,6 +202,7 @@ impl App {
             now,
             undo: Vec::new(),
             transitions: Transitions::default(),
+            intro: None,
             dirty: false,
             quit: false,
         }
@@ -246,11 +249,35 @@ impl App {
     pub fn is_animating(&self) -> bool {
         let now = self.now;
         self.transitions.is_running(now)
+            || self.intro.is_some_and(|intro| intro.is_running(now))
             || self
                 .toast
                 .as_ref()
                 .and_then(|toast| toast.reveal)
                 .is_some_and(|reveal| reveal.is_running(now))
+    }
+
+    /// Builds the header logo and sweeps every Home bar up from empty, as a
+    /// greeting on launch. Does nothing with motion off.
+    pub fn play_intro(&mut self) {
+        if self.motion == Motion::Off {
+            return;
+        }
+        self.intro = Some(Tween::new(self.now, INTRO_DURATION));
+        let week = self.week;
+        let log = &self.tracker.log;
+        self.transitions.cascade(
+            self.now,
+            week,
+            |_| Sets::ZERO,
+            |muscle| log.sets(week, muscle),
+        );
+    }
+
+    /// How far the header logo has built, in thousandths; whole once the
+    /// intro is over or never played.
+    pub fn intro_progress(&self) -> u32 {
+        self.intro.map_or(1000, |intro| intro.eased(self.now))
     }
 
     /// Whether a muscle's row on Home is flashing for reaching the target.
@@ -269,6 +296,9 @@ impl App {
     pub fn tick(&mut self, now: Instant, today: Date) {
         self.now = now;
         self.transitions.settle(now);
+        if self.intro.is_some_and(|intro| !intro.is_running(now)) {
+            self.intro = None;
+        }
         if self
             .toast
             .as_ref()
@@ -533,7 +563,7 @@ impl App {
             KeyCode::End | KeyCode::Char('G') => self.selected = Muscle::ALL[Muscle::ALL.len() - 1],
             KeyCode::Left | KeyCode::Char('h') => self.show_week(self.week.previous()),
             KeyCode::Right | KeyCode::Char('l') => self.show_week(self.week.next()),
-            KeyCode::Char('t') => self.week = self.current_week(),
+            KeyCode::Char('t') => self.switch_week(self.current_week()),
             KeyCode::Enter => self.open_log(Some(self.selected)),
             KeyCode::Char('a' | '/') => self.open_log(None),
             KeyCode::Char('i') => self.overlay = Some(Overlay::Growth(self.selected)),
@@ -625,8 +655,24 @@ impl App {
         } else if week < self.earliest_week() {
             self.notify(ToastKind::Info, "That's the first week you tracked.");
         } else {
-            self.week = week;
+            self.switch_week(week);
         }
+    }
+
+    /// Shows `week`, sweeping each bar from where the old week had it.
+    fn switch_week(&mut self, week: Week) {
+        let old = self.week;
+        self.week = week;
+        if self.motion == Motion::Off || old == week {
+            return;
+        }
+        let log = &self.tracker.log;
+        self.transitions.cascade(
+            self.now,
+            week,
+            |muscle| log.sets(old, muscle),
+            |muscle| log.sets(week, muscle),
+        );
     }
 
     fn log_exercise(&mut self, name: &str, count: u32) {
@@ -1137,6 +1183,50 @@ mod tests {
 
         press(&mut app, &[KeyCode::Char('u')]);
         assert!(app.is_animating(), "undo moves the bar back too");
+    }
+
+    #[test]
+    fn the_intro_builds_the_logo_and_sweeps_the_bars_up() {
+        let mut app = onboarded();
+        let start = app.now;
+        let today = date(2026, 11, 1);
+        press(&mut app, &[KeyCode::Char('+')]);
+        app.tick(start + BAR_DURATION, today);
+
+        app.play_intro();
+        assert_eq!(app.intro_progress(), 0);
+        assert_eq!(app.bar_fill(Muscle::Chest), Fill::default(), "starts empty");
+        app.tick(start + BAR_DURATION + Duration::from_secs(2), today);
+        assert!(!app.is_animating());
+        assert_eq!(app.intro_progress(), 1000);
+        assert_eq!(app.bar_fill(Muscle::Chest), Fill::from(Sets::ONE));
+
+        let mut still = onboarded();
+        still.motion = Motion::Off;
+        still.toast = None;
+        still.play_intro();
+        assert!(!still.is_animating());
+        assert_eq!(still.intro_progress(), 1000);
+    }
+
+    #[test]
+    fn changing_week_sweeps_from_the_old_weeks_bars() {
+        let mut app = onboarded();
+        let start = app.now;
+        let today = date(2026, 11, 1);
+        press(&mut app, &[KeyCode::Char('+')]);
+        app.tick(start + BAR_DURATION, today);
+        app.tracker.first_week = Some(app.week.previous());
+
+        press(&mut app, &[KeyCode::Char('h')]);
+        assert!(app.is_animating());
+        assert_eq!(
+            app.bar_fill(Muscle::Chest),
+            Fill::from(Sets::ONE),
+            "starts where this week's bar was"
+        );
+        app.tick(start + Duration::from_secs(2), today);
+        assert_eq!(app.bar_fill(Muscle::Chest), Fill::default());
     }
 
     #[test]

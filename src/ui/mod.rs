@@ -155,7 +155,18 @@ fn draw_too_small(frame: &mut Frame<'_>, area: Rect, theme: Theme) {
 }
 
 fn draw_header(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, theme: Theme) {
-    let mut spans = vec![Span::styled(" PureSets ", theme.accent()), Span::raw("  ")];
+    let progress = app.intro_progress();
+    // The name lights up once the logo has nearly built.
+    let name = if progress >= 600 {
+        theme.accent()
+    } else {
+        theme.dim()
+    };
+    let mut spans = vec![
+        Span::styled(format!(" {}", widgets::logo(progress)), theme.accent()),
+        Span::styled(" PureSets ", name),
+        Span::raw("  "),
+    ];
     for (index, tab) in Tab::ALL.into_iter().enumerate() {
         let label = format!(" {} {} ", index + 1, tab.title());
         let style = if tab == app.tab {
@@ -166,9 +177,10 @@ fn draw_header(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, 
         spans.push(Span::styled(label, style));
         spans.push(Span::raw(" "));
     }
-    // Each tab's label is the second-last span pushed for it.
+    // After the logo, name and gap, each tab's label is the second-last span
+    // pushed for it.
     let areas = widgets::span_areas(area, &spans);
-    for (tab, label) in Tab::ALL.into_iter().zip(areas.iter().skip(2).step_by(2)) {
+    for (tab, label) in Tab::ALL.into_iter().zip(areas.iter().skip(3).step_by(2)) {
         hits.add(*label, MouseTarget::Tab(tab));
     }
     let tabs = Line::from(spans);

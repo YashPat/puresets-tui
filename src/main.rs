@@ -168,6 +168,7 @@ fn run_interactive(storage: &mut Storage, loaded: Loaded) -> Result<()> {
     let today = jiff::Zoned::now().date();
     let mut app = App::new(tracker, today, Instant::now(), display_path(storage.path()));
     app.motion = motion_from_env();
+    app.play_intro();
     if let Some(backup) = backup {
         let name = backup.file_name().unwrap_or(backup.as_os_str());
         app.notify(

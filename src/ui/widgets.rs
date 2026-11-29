@@ -272,6 +272,28 @@ pub fn sparkline(weeks: &[Sets], target: Target, theme: Theme) -> Vec<Span<'stat
         .collect()
 }
 
+/// Block glyphs from empty to full, in eighths of a cell.
+const EIGHTHS: [char; 9] = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+/// The logo's bars once built, in eighths: weekly volume, rising.
+const LOGO: [u32; 4] = [2, 4, 6, 8];
+/// When each logo bar starts rising, and how long it takes, in thousandths
+/// of the intro.
+const LOGO_STAGGER: u32 = 150;
+const LOGO_RISE: u32 = 550;
+
+/// The header logo `progress` thousandths of the way through the intro: four
+/// bars rising one after another into `▂▄▆█`.
+pub fn logo(progress: u32) -> String {
+    (0..)
+        .zip(LOGO)
+        .map(|(index, full)| {
+            let grown = progress.saturating_sub(index * LOGO_STAGGER).min(LOGO_RISE);
+            let eighths = (full * grown).div_ceil(LOGO_RISE);
+            EIGHTHS[usize::try_from(eighths).unwrap_or(8).min(8)]
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,6 +308,18 @@ mod tests {
         .iter()
         .map(|span| span.content.as_ref())
         .collect()
+    }
+
+    #[test]
+    fn logo_bars_rise_one_after_another() {
+        assert_eq!(logo(0), "    ");
+        assert_eq!(logo(1000), "▂▄▆█");
+        let early = logo(200);
+        assert!(
+            early.starts_with(['▁', '▂']) && early.ends_with("  "),
+            "{early:?}"
+        );
+        assert_eq!(logo(9999), "▂▄▆█");
     }
 
     #[test]

@@ -10,6 +10,12 @@ use crate::domain::{Muscle, Sets, Week};
 pub const BAR_DURATION: Duration = Duration::from_millis(220);
 /// How long a row flashes when its muscle reaches the weekly target.
 pub const PULSE_DURATION: Duration = Duration::from_millis(350);
+/// How long each bar takes in a cascade, on launch or a change of week.
+pub const CASCADE_DURATION: Duration = Duration::from_millis(420);
+/// How much later each row of a cascade starts than the one above it.
+pub const CASCADE_STAGGER: Duration = Duration::from_millis(28);
+/// How long the header logo takes to build on launch.
+pub const INTRO_DURATION: Duration = Duration::from_millis(700);
 
 /// Whether transitions play. With motion off every change shows at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -144,6 +150,37 @@ impl Transitions {
         }
     }
 
+    /// Sweeps every bar in `week` whose sets differ from `from`, top row
+    /// first, each starting a little after the one above it. Bars already
+    /// moving in `week` start from where they are drawn.
+    pub fn cascade(
+        &mut self,
+        now: Instant,
+        week: Week,
+        from: impl Fn(Muscle) -> Sets,
+        to: impl Fn(Muscle) -> Sets,
+    ) {
+        let mut delay = Duration::ZERO;
+        for muscle in Muscle::ALL {
+            let (old, new) = (from(muscle), to(muscle));
+            let mut start = Fill::from(old);
+            if let Some(index) = self
+                .bars
+                .iter()
+                .position(|&(w, m, _)| (w, m) == (week, muscle))
+            {
+                let (.., bar) = self.bars.swap_remove(index);
+                start = bar.at(Fill::from(new), now);
+            }
+            if start != Fill::from(new) {
+                let tween = Tween::new(now + delay, CASCADE_DURATION);
+                self.bars
+                    .push((week, muscle, BarMove { from: start, tween }));
+            }
+            delay += CASCADE_STAGGER;
+        }
+    }
+
     /// How full the bar for `muscle` in `week` is drawn at `now`, given the
     /// sets it shows once it settles.
     pub fn fill(&self, week: Week, muscle: Muscle, current: Sets, now: Instant) -> Fill {
@@ -257,6 +294,43 @@ mod tests {
             moves.fill(week(), Muscle::Chest, Sets::whole(6), later),
             drawn
         );
+    }
+
+    #[test]
+    fn a_cascade_staggers_the_rows_and_skips_unchanged_bars() {
+        let start = Instant::now();
+        let mut moves = Transitions::default();
+        let to = |muscle| {
+            if muscle == Muscle::Abs {
+                Sets::ZERO
+            } else {
+                Sets::whole(4)
+            }
+        };
+        moves.cascade(start, week(), |_| Sets::ZERO, to);
+
+        let at = |muscle, now| moves.fill(week(), muscle, to(muscle), now);
+        let soon = start + CASCADE_STAGGER;
+        assert!(
+            at(Muscle::ALL[0], soon) > Fill::default(),
+            "the top row moves first"
+        );
+        assert_eq!(
+            at(Muscle::ALL[5], soon),
+            Fill::default(),
+            "lower rows wait their turn"
+        );
+        assert!(
+            !moves.bars.iter().any(|&(_, m, _)| m == Muscle::Abs),
+            "nothing to sweep"
+        );
+
+        // Abs is last and unchanged, so the row above it finishes last.
+        let last_start = start + CASCADE_STAGGER * 13;
+        let end = last_start + CASCADE_DURATION;
+        assert!(moves.is_running(last_start + CASCADE_DURATION / 2));
+        assert!(!moves.is_running(end));
+        assert_eq!(at(Muscle::ALL[13], end), Fill::from(Sets::whole(4)));
     }
 
     #[test]
