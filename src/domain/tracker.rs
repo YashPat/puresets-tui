@@ -1,6 +1,6 @@
 use super::{
-    Catalog, Credit, Exercise, Growth, Muscle, Sets, Standing, Tally, Target, ThemeChoice,
-    TrackedMuscles, TrainingLog, Week,
+    Catalog, Credit, Exercise, Growth, Insights, Muscle, Period, ProgressLevel, Sets, Standing,
+    Tally, Target, ThemeChoice, TrackedMuscles, TrainingLog, Week, insights,
 };
 
 /// How many recently logged exercises are offered first in the log sheet.
@@ -39,16 +39,72 @@ impl Tracker {
         self.target.unwrap_or_default()
     }
 
-    /// `muscle`'s growth replayed over `start..=through`, with `current` as
-    /// the week still in progress.
-    pub fn growth(&self, muscle: Muscle, start: Week, through: Week, current: Week) -> Growth {
+    /// Sets the weekly target, starting the tracked history this week if it
+    /// hasn't started yet. Returns whether anything changed.
+    pub fn choose_target(&mut self, target: Target, current: Week) -> bool {
+        let mut changed = false;
+        if self.target != Some(target) {
+            self.target = Some(target);
+            changed = true;
+        }
+        if self.first_week.is_none() {
+            self.first_week = Some(current);
+            changed = true;
+        }
+        changed
+    }
+
+    /// The oldest week with history: the first tracked week or the first
+    /// logged one, whichever is older, and never later than `current`.
+    pub fn earliest_week(&self, current: Week) -> Week {
+        [self.first_week, self.log.earliest_week()]
+            .into_iter()
+            .flatten()
+            .chain([current])
+            .min()
+            .unwrap_or(current)
+    }
+
+    /// `muscle`'s growth replayed from [`Self::earliest_week`] through
+    /// `through`, with `current` as the week still in progress.
+    pub fn growth(&self, muscle: Muscle, through: Week, current: Week) -> Growth {
         Growth::compute(
             &self.log,
             muscle,
             self.target_or_default(),
-            start,
+            self.earliest_week(current),
             through,
             current,
+        )
+    }
+
+    /// Per-week averages and category summaries for the `period` ending
+    /// with `current`.
+    pub fn insights(&self, current: Week, period: Period) -> Insights {
+        Insights::compute(
+            &self.log,
+            current,
+            period,
+            self.target_or_default(),
+            &self.tracked,
+        )
+    }
+
+    /// How each muscle fared in each of the `weeks` weeks ending with
+    /// `current`, oldest first, in [`Muscle::ALL`] order. Weeks before
+    /// [`Self::earliest_week`] and untracked muscles have no level.
+    pub fn week_levels(
+        &self,
+        current: Week,
+        weeks: usize,
+    ) -> Vec<(Muscle, Vec<Option<ProgressLevel>>)> {
+        insights::muscle_week_levels(
+            &self.log,
+            Some(self.earliest_week(current)),
+            current,
+            weeks,
+            self.target_or_default(),
+            &self.tracked,
         )
     }
 
@@ -169,6 +225,77 @@ mod tests {
         let core = tracker.tally(week, Category::Core.muscles());
         assert_eq!(core.total, Sets::whole(20));
         assert_eq!(core.on_target, 0);
+    }
+
+    #[test]
+    fn choosing_a_target_starts_history_once() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        assert!(tracker.choose_target(Target::new(8).unwrap(), week));
+        assert_eq!(tracker.first_week, Some(week));
+        assert!(!tracker.choose_target(Target::new(8).unwrap(), week.next()));
+        assert!(tracker.choose_target(Target::new(10).unwrap(), week.next()));
+        assert_eq!(tracker.first_week, Some(week), "history keeps its start");
+    }
+
+    #[test]
+    fn earliest_week_is_the_oldest_history_and_never_after_now() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        assert_eq!(tracker.earliest_week(week), week, "no history yet");
+        tracker.first_week = Some(week.previous());
+        let logged = week.previous().previous();
+        tracker
+            .log
+            .adjust(logged, Muscle::Chest, Change::Add(Sets::ONE));
+        assert_eq!(tracker.earliest_week(week), logged);
+        assert_eq!(tracker.earliest_week(logged.previous()), logged.previous());
+    }
+
+    #[test]
+    fn growth_replays_from_the_earliest_week() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let target = Target::new(8).unwrap();
+        let start = Week::new(2026, 30).unwrap();
+        tracker.choose_target(target, start);
+        let mut week = start;
+        for _ in 0..7 {
+            tracker
+                .log
+                .adjust(week, Muscle::Chest, Change::Add(target.sets()));
+            week = week.next();
+        }
+        let last = week.previous();
+        assert_eq!(tracker.growth(Muscle::Chest, last, last).level(), 2);
+        assert_eq!(tracker.growth(Muscle::Lats, last, last).level(), 1);
+    }
+
+    #[test]
+    fn week_levels_start_at_the_earliest_week_and_skip_untracked() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        tracker.choose_target(Target::new(8).unwrap(), week.previous());
+        tracker.tracked.toggle(Muscle::Abs).unwrap();
+        let levels = tracker.week_levels(week, 3);
+        let row = |muscle| &levels.iter().find(|(m, _)| *m == muscle).unwrap().1;
+        let low = Some(ProgressLevel::Low);
+        assert_eq!(row(Muscle::Chest), &[None, low, low]);
+        assert_eq!(row(Muscle::Abs), &[None; 3]);
+    }
+
+    #[test]
+    fn insights_leave_untracked_muscles_out_of_completion() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        tracker.target = Some(Target::new(8).unwrap());
+        tracker
+            .log
+            .adjust(week, Muscle::Abs, Change::Add(Sets::whole(20)));
+        let all_tracked = tracker.insights(week, Period::ThisWeek);
+        tracker.tracked.toggle(Muscle::Abs).unwrap();
+        let untracked = tracker.insights(week, Period::ThisWeek);
+        assert_eq!(all_tracked.total, untracked.total);
+        assert_ne!(all_tracked.categories, untracked.categories);
     }
 
     #[test]

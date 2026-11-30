@@ -202,7 +202,7 @@ impl Insights {
     /// four-week view compares directly with the weekly target. Untracked
     /// muscles are left out of category completion, averages and
     /// below-target counts, but still count toward every total.
-    pub fn compute(
+    pub(super) fn compute(
         log: &TrainingLog,
         current: Week,
         period: Period,
@@ -338,7 +338,7 @@ pub fn dose_response() -> Vec<DosePoint> {
 /// ends with `current`. Weeks before `first_week` are `None` ("no data"), not
 /// [`ProgressLevel::Low`], because nothing was being tracked yet. With no
 /// `first_week` every cell is `None`, as is every cell of an untracked muscle.
-pub fn muscle_week_levels(
+pub(super) fn muscle_week_levels(
     log: &TrainingLog,
     first_week: Option<Week>,
     current: Week,

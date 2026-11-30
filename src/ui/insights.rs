@@ -18,10 +18,7 @@ use super::{
 };
 use crate::{
     app::{App, Fill, MouseTarget, scale},
-    domain::{
-        Category, CategorySummary, Insights, Period, ProgressLevel, Sets, Target,
-        muscle_week_levels,
-    },
+    domain::{Category, CategorySummary, Insights, Period, ProgressLevel, Sets, Target},
 };
 
 const NAME: usize = 14;
@@ -42,15 +39,8 @@ const CARD_HEIGHT: u16 = 6;
 const CARDS_IN_ROW: u16 = 96;
 
 pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap, theme: Theme) {
-    let target = app.target();
     let current = app.current_week();
-    let insights = Insights::compute(
-        &app.tracker.log,
-        current,
-        app.period,
-        target,
-        &app.tracker.tracked,
-    );
+    let insights = app.tracker.insights(current, app.period);
 
     let card_rows: u16 = if area.width >= CARDS_IN_ROW { 1 } else { 2 };
     let [selector, _, cards, _, body] = Layout::vertical([
@@ -430,14 +420,7 @@ fn heat_span(level: Option<ProgressLevel>, theme: Theme) -> Span<'static> {
 /// week compared with the target.
 fn draw_heatmap(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
     let current = app.current_week();
-    let rows = muscle_week_levels(
-        &app.tracker.log,
-        Some(app.earliest_week()),
-        current,
-        HEATMAP_WEEKS,
-        app.target(),
-        &app.tracker.tracked,
-    );
+    let rows = app.tracker.week_levels(current, HEATMAP_WEEKS);
     let mut lines = vec![Line::styled("MUSCLES BY WEEK", theme.heading())];
     for (muscle, levels) in rows {
         let name_style = if app.tracker.tracked.is_tracked(muscle) {

@@ -221,18 +221,12 @@ impl App {
 
     /// The oldest week the home screen can show.
     pub fn earliest_week(&self) -> Week {
-        [self.tracker.first_week, self.tracker.log.earliest_week()]
-            .into_iter()
-            .flatten()
-            .chain([self.current_week()])
-            .min()
-            .unwrap_or_else(|| self.current_week())
+        self.tracker.earliest_week(self.current_week())
     }
 
     /// `muscle`'s growth from the first tracked week through the week shown.
     pub fn growth(&self, muscle: Muscle) -> Growth {
-        self.tracker
-            .growth(muscle, self.earliest_week(), self.week, self.current_week())
+        self.tracker.growth(muscle, self.week, self.current_week())
     }
 
     pub fn should_quit(&self) -> bool {
@@ -679,12 +673,7 @@ impl App {
     }
 
     fn set_target(&mut self, target: Target) {
-        if self.tracker.target != Some(target) {
-            self.tracker.target = Some(target);
-            self.dirty = true;
-        }
-        if self.tracker.first_week.is_none() {
-            self.tracker.first_week = Some(self.current_week());
+        if self.tracker.choose_target(target, self.current_week()) {
             self.dirty = true;
         }
     }

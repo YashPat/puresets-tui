@@ -47,7 +47,7 @@ impl Growth {
     /// Replays `start..=through`. `current` is today's week: if it is reached
     /// and its sets are below target, that week is `InProgress`. If
     /// `through < start`, the result has no weeks.
-    pub fn compute(
+    pub(super) fn compute(
         log: &TrainingLog,
         muscle: Muscle,
         target: Target,

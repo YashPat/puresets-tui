@@ -19,7 +19,7 @@ pub use growth::{Growth, WEEKS_PER_LEVEL};
 pub use growth::{GrowthWeek, WeekKind};
 pub use insights::{
     CategorySummary, Direction, DosePoint, Goal, Insights, Period, ProgressLevel, Target,
-    dose_response, muscle_week_levels,
+    dose_response,
 };
 pub use log::{Change, TrainingLog, WeekSets};
 pub use muscle::{Category, Muscle};
