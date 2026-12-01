@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     app::App,
-    domain::{Muscle, ProgressLevel, Sets, Standing, Target},
+    domain::{Muscle, ProgressLevel, Sets, Target},
 };
 
 /// Fewest rows (label row included) the figures are drawn in; below this
@@ -65,8 +65,7 @@ pub fn draw(frame: &mut Frame<'_>, area: Rect, app: &App, theme: Theme) {
                     return theme.track();
                 };
                 let sets = app.tracker.log.sets(app.week, muscle);
-                let standing = app.tracker.standing(app.week, muscle);
-                muscle_style(Some(muscle), sets, standing, app.target(), theme)
+                muscle_style(Some(muscle), sets, app.target(), theme)
             })
             .collect();
         let buf = frame.buffer_mut();
@@ -111,20 +110,14 @@ fn place(area: Rect) -> Option<Placement> {
     })
 }
 
-/// The bar's colour: progress level when tracked and trained, dim for an
-/// untouched or untracked muscle (`standing` says which), track tone for the
-/// rest of the body.
-fn muscle_style(
-    muscle: Option<Muscle>,
-    sets: Sets,
-    standing: Standing,
-    target: Target,
-    theme: Theme,
-) -> Style {
+/// A region's colour: progress level when trained (tracked or not, so the
+/// figure shows everything logged), dim for an untouched muscle, track tone
+/// for the rest of the body.
+fn muscle_style(muscle: Option<Muscle>, sets: Sets, target: Target, theme: Theme) -> Style {
     if muscle.is_none() {
         return theme.track();
     }
-    if sets.is_zero() || !standing.is_tracked() {
+    if sets.is_zero() {
         return theme.dim();
     }
     theme.level(ProgressLevel::of(sets, target))
@@ -460,22 +453,15 @@ mod tests {
     fn style_matches_bar() {
         let theme = rgb();
         let target = Target::new(10).expect("10 is a valid target");
-        let style = |muscle, sets, standing| {
-            muscle_style(muscle, Sets::whole(sets), standing, target, theme)
-        };
-        let tracked = Standing::OnTarget;
-        assert_eq!(style(None, 8, tracked), theme.track());
-        assert_eq!(style(Some(Muscle::Chest), 0, tracked), theme.dim());
+        let style = |muscle, sets| muscle_style(muscle, Sets::whole(sets), target, theme);
+        assert_eq!(style(None, 8), theme.track());
+        assert_eq!(style(Some(Muscle::Chest), 0), theme.dim());
         assert_eq!(
-            style(Some(Muscle::Chest), 8, Standing::Untracked),
-            theme.dim()
-        );
-        assert_eq!(
-            style(Some(Muscle::Chest), 8, tracked),
+            style(Some(Muscle::Chest), 8),
             theme.level(ProgressLevel::Good)
         );
         assert_eq!(
-            style(Some(Muscle::Chest), 14, tracked),
+            style(Some(Muscle::Chest), 14),
             theme.level(ProgressLevel::Overkill)
         );
     }
@@ -497,16 +483,19 @@ mod tests {
     }
 
     #[test]
-    fn untracked_muscle_is_dim() {
+    fn untracked_muscle_keeps_its_colour() {
         let mut app = seeded_app();
         app.tracker
             .tracked
             .toggle(Muscle::Chest)
             .expect("others stay tracked");
+        let sets = app.tracker.log.sets(app.week, Muscle::Chest);
+        assert!(!sets.is_zero(), "seed logs chest this week");
         let area = Rect::new(0, 0, 120, 18);
         let buffer = render(&app, area);
         let (x, y) = chest_cell(area);
-        assert_eq!(buffer[(x, y)].style().fg, rgb().dim().fg);
+        let level = ProgressLevel::of(sets, app.target());
+        assert_eq!(buffer[(x, y)].style().fg, rgb().level(level).fg);
     }
 
     #[test]
