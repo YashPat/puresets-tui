@@ -1218,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "puresets-tui"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "color-eyre",
  "dirs",
