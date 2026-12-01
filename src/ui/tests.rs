@@ -318,3 +318,33 @@ fn insights_shows_untracked_muscles_and_categories() {
             .any(|l| l.contains("Abs") && l.contains("untracked"))
     );
 }
+
+#[test]
+fn home_shows_the_daily_pace_only_while_this_week_owes_sets() {
+    let mut app = onboarded();
+    // Sunday with nothing logged: the whole week is owed today.
+    let owed = app.tracker.tally(app.week, Muscle::ALL).to_go;
+    let screen = render(&mut app, 120, 40);
+    assert!(screen.contains(&format!("{owed}/day to go")), "{screen}");
+    let narrow = render(&mut app, 80, 24);
+    assert!(narrow.contains(&format!("{owed}/day")), "{narrow}");
+
+    app.week = app.current_week().previous();
+    assert!(
+        !render(&mut app, 120, 40).contains("/day"),
+        "past weeks have no pace"
+    );
+
+    app.week = app.current_week();
+    for muscle in Muscle::ALL {
+        app.tracker.log.adjust(
+            app.week,
+            muscle,
+            crate::domain::Change::Add(app.target().sets()),
+        );
+    }
+    assert!(
+        !render(&mut app, 120, 40).contains("/day"),
+        "nothing left to do"
+    );
+}

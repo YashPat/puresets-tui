@@ -7,6 +7,7 @@ mod growth;
 mod insights;
 mod log;
 mod muscle;
+mod pace;
 mod sets;
 mod standing;
 mod theme_choice;
@@ -23,6 +24,7 @@ pub use insights::{
 };
 pub use log::{Change, TrainingLog, WeekSets};
 pub use muscle::{Category, Muscle};
+pub use pace::Pace;
 pub use sets::Sets;
 pub use standing::{Standing, Tally};
 pub use theme_choice::ThemeChoice;

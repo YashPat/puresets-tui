@@ -215,6 +215,10 @@ impl App {
         Week::containing(self.today)
     }
 
+    pub const fn today(&self) -> Date {
+        self.today
+    }
+
     pub fn target(&self) -> Target {
         self.tracker.target_or_default()
     }

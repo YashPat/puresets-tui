@@ -74,6 +74,14 @@ impl Week {
         )
     }
 
+    /// Days of the week still ahead on `today`, counting `today` itself:
+    /// 7 before Monday, 1 on Sunday and 0 once the week is over.
+    pub fn days_left(self, today: Date) -> u32 {
+        let from = today.max(self.monday());
+        let days = from.until(self.sunday()).map_or(0, |span| span.get_days());
+        u32::try_from(days + 1).unwrap_or(0)
+    }
+
     /// This week and the `count - 1` weeks before it, newest first.
     pub fn trailing(self, count: usize) -> impl Iterator<Item = Self> {
         std::iter::successors(Some(self), |week| Some(week.previous())).take(count)
@@ -169,6 +177,21 @@ mod tests {
         assert_eq!("2026-W07".parse(), Week::new(2026, 7));
         for bad in ["2026-07", "2026-W00", "2025-W53", "W12", ""] {
             assert!(bad.parse::<Week>().is_err(), "{bad:?} should be rejected");
+        }
+    }
+
+    #[test]
+    fn days_left_counts_today_through_sunday() {
+        let week = Week::new(2026, 44).unwrap(); // Oct 26 – Nov 1
+        for (today, want) in [
+            (date(2026, 10, 20), 7),
+            (date(2026, 10, 26), 7),
+            (date(2026, 10, 29), 4),
+            (date(2026, 11, 1), 1),
+            (date(2026, 11, 2), 0),
+            (date(2027, 3, 1), 0),
+        ] {
+            assert_eq!(week.days_left(today), want, "on {today}");
         }
     }
 

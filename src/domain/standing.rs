@@ -83,6 +83,8 @@ pub struct Tally {
     pub on_target: usize,
     /// Muscles in the group that count toward the target.
     pub tracked: usize,
+    /// Sets the tracked muscles below the target still need between them.
+    pub to_go: Sets,
 }
 
 impl Tally {
@@ -94,6 +96,9 @@ impl Tally {
         }
         if standing.is_met() {
             self.on_target += 1;
+        }
+        if let Standing::Below { to_go } = standing {
+            self.to_go = self.to_go + to_go;
         }
     }
 }
@@ -157,6 +162,7 @@ mod tests {
                 total: Sets::whole(19),
                 on_target: 1,
                 tracked: 2,
+                to_go: Sets::whole(6),
             }
         );
     }

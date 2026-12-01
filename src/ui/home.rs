@@ -16,9 +16,13 @@ use super::{
 };
 use crate::{
     app::{App, Fill, MouseTarget},
-    domain::{Category, Muscle, ProgressLevel, Sets, Standing, Tally, Target, WEEKS_PER_LEVEL},
+    domain::{
+        Category, Muscle, Pace, ProgressLevel, Sets, Standing, Tally, Target, WEEKS_PER_LEVEL,
+    },
 };
 
+/// Least space kept between the week label and the summary beside it.
+const SUMMARY_GAP: usize = 3;
 /// Width at which the categories are shown in two columns.
 const TWO_COLUMNS: u16 = 110;
 const NAME_WIDTH: usize = 14;
@@ -132,6 +136,50 @@ fn add_muscle_hits(hits: &mut HitMap, area: Rect, muscles: &[RowHit], scroll: u1
     }
 }
 
+/// "52 sets  ·  1/14 on target  ·  6.5/day to go", shortened until it fits
+/// in `room` columns. The pace outranks the total, which outranks nothing.
+fn week_summary(tally: Tally, pace: Option<Pace>, room: usize, theme: Theme) -> Line<'static> {
+    let sep = || Span::styled("  ·  ", theme.dim());
+    let total = [
+        Span::styled(tally.total.to_string(), theme.bold()),
+        Span::styled(" sets", theme.dim()),
+    ];
+    let on_target = [
+        Span::styled(
+            format!("{}/{}", tally.on_target, tally.tracked),
+            theme.bold(),
+        ),
+        Span::styled(" on target", theme.dim()),
+    ];
+    let pace = pace.map(|pace| {
+        let style = if pace.behind {
+            theme.error()
+        } else {
+            theme.bold()
+        };
+        Span::styled(pace.per_day.to_string(), style)
+    });
+
+    let mut candidates: Vec<Vec<Span<'static>>> = Vec::new();
+    if let Some(per_day) = &pace {
+        for label in ["/day to go", "/day"] {
+            let pace = [per_day.clone(), Span::styled(label, theme.dim())];
+            candidates.push([&total[..], &[sep()], &on_target, &[sep()], &pace].concat());
+        }
+        let pace = [per_day.clone(), Span::styled("/day", theme.dim())];
+        candidates.push([&on_target[..], &[sep()], &pace].concat());
+    }
+    candidates.push([&total[..], &[sep()], &on_target].concat());
+    candidates.push(on_target.to_vec());
+
+    let fallback = candidates.pop().unwrap_or_default();
+    let spans = candidates
+        .into_iter()
+        .find(|spans| Line::from(spans.clone()).width() + SUMMARY_GAP <= room)
+        .unwrap_or(fallback);
+    Line::from(spans)
+}
+
 /// Keeps the selected line visible, remembering the offset between frames.
 fn scroll_to(app: &mut App, selected: usize, total: usize, height: u16) -> u16 {
     let height = usize::from(height).max(1);
@@ -176,19 +224,14 @@ fn draw_week_bar(frame: &mut Frame<'_>, area: Rect, app: &App, hits: &mut HitMap
     }
 
     let tally = app.tracker.tally(week, Muscle::ALL);
-    let summary = Line::from(vec![
-        Span::styled(tally.total.to_string(), theme.bold()),
-        Span::styled(" sets  ·  ", theme.dim()),
-        Span::styled(
-            format!("{}/{}", tally.on_target, tally.tracked),
-            theme.bold(),
-        ),
-        Span::styled(" on target", theme.dim()),
-    ])
-    .right_aligned();
+    let pace = app.tracker.pace(week, app.today());
+    let left_width = u16::try_from(Line::from(spans.clone()).width()).unwrap_or(u16::MAX);
+    let room = usize::from(area.width.saturating_sub(left_width));
+    let summary = week_summary(tally, pace, room, theme).right_aligned();
+    let summary_width = u16::try_from(summary.width()).unwrap_or(u16::MAX);
 
     let [left, right] =
-        Layout::horizontal([Constraint::Min(0), Constraint::Length(30)]).areas(area);
+        Layout::horizontal([Constraint::Min(0), Constraint::Length(summary_width)]).areas(area);
     let areas = span_areas(left, &spans);
     let key = |code| MouseTarget::Key(KeyEvent::from(code));
     hits.add(areas[0], key(KeyCode::Left));
@@ -265,6 +308,7 @@ fn category_header(category: Category, tally: Tally, theme: Theme) -> Line<'stat
         total,
         on_target,
         tracked,
+        ..
     } = tally;
     let summary = if tracked == 0 {
         format!("  {total} sets  ·  untracked")

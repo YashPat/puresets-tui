@@ -1,6 +1,8 @@
+use jiff::civil::Date;
+
 use super::{
-    Catalog, Credit, Exercise, Growth, Insights, Muscle, Period, ProgressLevel, Sets, Standing,
-    Tally, Target, ThemeChoice, TrackedMuscles, TrainingLog, Week, insights,
+    Catalog, Credit, Exercise, Growth, Insights, Muscle, Pace, Period, ProgressLevel, Sets,
+    Standing, Tally, Target, ThemeChoice, TrackedMuscles, TrainingLog, Week, insights,
 };
 
 /// How many recently logged exercises are offered first in the log sheet.
@@ -126,6 +128,18 @@ impl Tracker {
             tally.add(self.log.sets(week, muscle), self.standing(week, muscle));
         }
         tally
+    }
+
+    /// Sets a day the tracked muscles need for the rest of `week`, counting
+    /// `today`, to all reach the target by Sunday.
+    ///
+    /// Returns `None` once every tracked muscle is on target or the week is over.
+    pub fn pace(&self, week: Week, today: Date) -> Option<Pace> {
+        let tally = self.tally(week, Muscle::ALL);
+        let goal = self.target_or_default().sets().saturating_mul(
+            u32::try_from(tally.tracked).expect("there are only a handful of muscles"),
+        );
+        Pace::new(tally.to_go, goal, week.days_left(today))
     }
 
     /// Logs `count` sets of the named exercise, returning what each muscle earned.
