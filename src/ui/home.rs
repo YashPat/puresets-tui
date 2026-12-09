@@ -136,7 +136,7 @@ fn add_muscle_hits(hits: &mut HitMap, area: Rect, muscles: &[RowHit], scroll: u1
     }
 }
 
-/// "52 sets  ·  1/14 on target  ·  6.5/day to go", shortened until it fits
+/// "52 sets  ·  1/14 on target  ·  ~7/day to go", shortened until it fits
 /// in `room` columns. The pace outranks the total, which outranks nothing.
 fn week_summary(tally: Tally, pace: Option<Pace>, room: usize, theme: Theme) -> Line<'static> {
     let sep = || Span::styled("  ·  ", theme.dim());
@@ -157,7 +157,7 @@ fn week_summary(tally: Tally, pace: Option<Pace>, room: usize, theme: Theme) -> 
         } else {
             theme.bold()
         };
-        Span::styled(pace.per_day.to_string(), style)
+        Span::styled(format!("~{}", pace.per_day), style)
     });
 
     let mut candidates: Vec<Vec<Span<'static>>> = Vec::new();

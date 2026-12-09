@@ -46,12 +46,14 @@ impl SetYield {
 /// The exercise sets a day still needed to reach every target by the end of
 /// the week.
 ///
-/// Shown on the home screen as "6.5/day to go". It climbs as the week runs
+/// Shown on the home screen as "~7/day to go": an estimate, since it
+/// assumes sets keep crediting muscles the way recent exercises do. It climbs as the week runs
 /// out with sets still owed, which is the point: a nudge, not a plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pace {
-    /// Rounded up to the next half set, so keeping it closes the gap in time.
-    pub per_day: Sets,
+    /// Whole sets, rounded up so keeping it closes the gap in time; half
+    /// sets would claim more precision than the estimate has.
+    pub per_day: u32,
     /// Needs more a day than an even spread of the week's goal would.
     pub behind: bool,
 }
@@ -66,13 +68,13 @@ impl Pace {
         if to_go.is_zero() || days_left == 0 {
             return None;
         }
-        // Exercise sets owed are to_go / (credit / exercises); per day, in
-        // halves, that is 2 * to_go * exercises / (credit * days_left),
-        // kept in integers so it rounds up exactly.
-        let owed = 2 * u64::from(to_go.halves()) * u64::from(set_yield.exercises);
+        // Exercise sets owed are to_go / (credit / exercises); both are in
+        // halves, which cancel, so per day that is
+        // to_go * exercises / (credit * days_left), kept in integers so it
+        // rounds up exactly.
+        let owed = u64::from(to_go.halves()) * u64::from(set_yield.exercises);
         let per_day_span = u64::from(set_yield.credit.halves()) * u64::from(days_left);
-        let per_day =
-            Sets::from_halves(u32::try_from(owed.div_ceil(per_day_span)).unwrap_or(u32::MAX));
+        let per_day = u32::try_from(owed.div_ceil(per_day_span)).unwrap_or(u32::MAX);
         // to_go / days_left > goal / 7, cross-multiplied to stay exact.
         let behind = u64::from(to_go.halves()) * u64::from(DAYS_PER_WEEK)
             > u64::from(goal.halves()) * u64::from(days_left);
@@ -88,18 +90,18 @@ mod tests {
     fn spreads_what_is_left_over_the_days_left() {
         let goal = Sets::whole(140);
         let pace = Pace::new(Sets::whole(140), goal, 7, SetYield::ONE).unwrap();
-        assert_eq!(pace.per_day, Sets::whole(20));
+        assert_eq!(pace.per_day, 20);
         assert!(!pace.behind, "an untouched week on Monday is on pace");
 
         let sunday = Pace::new(Sets::whole(30), goal, 1, SetYield::ONE).unwrap();
-        assert_eq!(sunday.per_day, Sets::whole(30));
+        assert_eq!(sunday.per_day, 30);
         assert!(sunday.behind);
     }
 
     #[test]
-    fn rounds_up_to_the_next_half_set() {
+    fn rounds_up_to_the_next_whole_set() {
         let pace = Pace::new(Sets::whole(10), Sets::whole(70), 3, SetYield::ONE).unwrap();
-        assert_eq!(pace.per_day, Sets::from_halves(7), "10 / 3 = 3.33 -> 3.5");
+        assert_eq!(pace.per_day, 4, "10 / 3 = 3.33 -> 4");
         assert!(!pace.behind, "3.33 a day is under the even 10 a day");
     }
 
@@ -120,22 +122,14 @@ mod tests {
         // One exercise earning 2 muscle-sets a set, one earning 1: 1.5 a set.
         let set_yield = SetYield::average([Sets::whole(2), Sets::ONE]);
         let pace = Pace::new(Sets::whole(30), Sets::whole(140), 4, set_yield).unwrap();
-        assert_eq!(
-            pace.per_day,
-            Sets::whole(5),
-            "30 / 1.5 = 20 sets over 4 days"
-        );
+        assert_eq!(pace.per_day, 5, "30 / 1.5 = 20 sets over 4 days");
     }
 
     #[test]
     fn half_credit_exercises_need_more_sets() {
         let set_yield = SetYield::average([Sets::HALF]);
         let pace = Pace::new(Sets::whole(10), Sets::whole(70), 5, set_yield).unwrap();
-        assert_eq!(
-            pace.per_day,
-            Sets::whole(4),
-            "10 / 0.5 = 20 sets over 5 days"
-        );
+        assert_eq!(pace.per_day, 4, "10 / 0.5 = 20 sets over 5 days");
     }
 
     #[test]
