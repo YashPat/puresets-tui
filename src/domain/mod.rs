@@ -24,7 +24,7 @@ pub use insights::{
 };
 pub use log::{Change, TrainingLog, WeekSets};
 pub use muscle::{Category, Muscle};
-pub use pace::Pace;
+pub use pace::{Pace, SetYield};
 pub use sets::Sets;
 pub use standing::{Standing, Tally};
 pub use theme_choice::ThemeChoice;

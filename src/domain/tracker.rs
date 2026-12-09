@@ -1,8 +1,8 @@
 use jiff::civil::Date;
 
 use super::{
-    Catalog, Credit, Exercise, Growth, Insights, Muscle, Pace, Period, ProgressLevel, Sets,
-    Standing, Tally, Target, ThemeChoice, TrackedMuscles, TrainingLog, Week, insights,
+    Catalog, Credit, Exercise, Growth, Insights, Muscle, Pace, Period, ProgressLevel, SetYield,
+    Sets, Standing, Tally, Target, ThemeChoice, TrackedMuscles, TrainingLog, Week, insights,
 };
 
 /// How many recently logged exercises are offered first in the log sheet.
@@ -130,8 +130,9 @@ impl Tracker {
         tally
     }
 
-    /// Sets a day the tracked muscles need for the rest of `week`, counting
-    /// `today`, to all reach the target by Sunday.
+    /// Exercise sets a day needed for the rest of `week`, counting `today`,
+    /// for every tracked muscle to reach the target by Sunday, assuming sets
+    /// keep crediting muscles the way the recent exercises do.
     ///
     /// Returns `None` once every tracked muscle is on target or the week is over.
     pub fn pace(&self, week: Week, today: Date) -> Option<Pace> {
@@ -139,7 +140,19 @@ impl Tracker {
         let goal = self.target_or_default().sets().saturating_mul(
             u32::try_from(tally.tracked).expect("there are only a handful of muscles"),
         );
-        Pace::new(tally.to_go, goal, week.days_left(today))
+        Pace::new(tally.to_go, goal, week.days_left(today), self.set_yield())
+    }
+
+    /// What one set earns tracked muscles, averaged over the recent exercises.
+    pub fn set_yield(&self) -> SetYield {
+        SetYield::average(self.recents().map(|exercise| {
+            exercise
+                .credits(1)
+                .into_iter()
+                .filter(|credit| self.tracked.is_tracked(credit.muscle))
+                .map(|credit| credit.sets)
+                .sum()
+        }))
     }
 
     /// Logs `count` sets of the named exercise, returning what each muscle earned.
@@ -190,7 +203,7 @@ impl Tracker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Category, Change};
+    use crate::domain::{Category, Change, Role};
 
     #[test]
     fn standing_follows_tracking_and_target() {
@@ -339,6 +352,43 @@ mod tests {
             tracker.log_sets(week, name, 1);
         }
         assert_eq!(tracker.recents().count(), RECENT_LIMIT);
+    }
+
+    #[test]
+    fn pace_counts_what_recent_exercises_credit_tracked_muscles() {
+        let mut tracker = Tracker::new(Catalog::built_in().unwrap());
+        let week = Week::new(2026, 44).unwrap();
+        let monday = week.monday();
+        let before = tracker.pace(week, monday).unwrap().per_day;
+
+        tracker.set_recents(vec!["Bench Press".into()]);
+        let bench = tracker.catalog.get("Bench Press").unwrap();
+        let tracked_credit: Sets = bench.credits(1).iter().map(|credit| credit.sets).sum();
+        assert!(tracked_credit > Sets::ONE, "bench press is a compound lift");
+        assert_eq!(
+            tracker.set_yield(),
+            SetYield::average([tracked_credit]),
+            "everything is tracked by default"
+        );
+        let compound = tracker.pace(week, monday).unwrap().per_day;
+        assert!(compound < before, "{compound} should be under {before}");
+
+        for credit in bench.credits(1) {
+            if credit.role == Role::Secondary {
+                tracker.tracked.toggle(credit.muscle).unwrap();
+            }
+        }
+        let primary_only: Sets = bench
+            .credits(1)
+            .iter()
+            .filter(|credit| credit.role == Role::Primary)
+            .map(|credit| credit.sets)
+            .sum();
+        assert_eq!(
+            tracker.set_yield(),
+            SetYield::average([primary_only]),
+            "untracked muscles add nothing"
+        );
     }
 
     #[test]

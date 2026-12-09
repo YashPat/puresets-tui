@@ -1,0 +1,45 @@
+---
+source: src/ui/snapshot_tests.rs
+assertion_line: 114
+expression: "render(&mut app, width, height)"
+---
+ ▂▄▆█ PureSets    1 Home   2 Insights   3 Why   4 Settings                                            target 10 sets/wk
+
+  ‹ Week 45  Nov 2 – Nov 8 ›   this week                                  82.5 sets  ·  1/15 on target  ·  6/day to go
+
+  PUSH  26 sets  ·  0/4 on target                             LEGS  22 sets  ·  1/4 on target
+  ▸ Chest         ██╭ Log sets ────────────────────────────────────────────────────────────────────╮10  Lv 1  ○○○○○○○
+    Triceps       ██│                                                                              │10  Lv 1  ●○○○○○○
+    Front Delts   ██│  Search  type an exercise name                                               │10  Lv 1  ○○○○○○○
+    Lateral Delts ██│  Muscle  All muscles   tab / shift-tab to change                             │10  Lv 1  ○○○○○○○
+                    │                                                                              │
+  PULL  32 sets  ·  │  RECENT                                                                      │
+    Forearms      ██│  ▸ Cable Fly                      custom ✎ Chest + Front Delts               │10  Lv 1  ○○○○○○○
+    Biceps        ██│    Bicep Curl                              Biceps                            │
+    Lats          ██│    Lateral Raise                           Lateral Delts + Front Delts       │
+    Upper Back    ██│    Romanian Deadlift                       Hamstrings, Glutes, Lower Back +  │
+    Lower Back    ██│    Pull-up                                 Lats, Biceps + Upper Back, Rear   │
+    Rear Delts    ██│    Bench Press                             Chest, Front Delts + Triceps      │
+                    │    Squat                          ✎        Quads, Glutes + Lower Back        │
+                    │                                                                              │
+                    │  ALL EXERCISES                                                               │
+                    │    Arnold Press                            Front Delts + Triceps, Lateral D  │
+                    │    Bench Press                             Chest, Front Delts + Triceps      │
+                    │    Bent-Over Row                           Lats, Upper Back + Rear Delts, B  │
+                    │    Bicep Curl                              Biceps                            │
+                    │    Bulgarian Split Squat                   Quads, Glutes                     │
+                    │    Cable Fly                      custom ✎ Chest + Front Delts               │
+                    │    Calf Raises                             Calves                            │
+                    │    Chest Dips                              Chest, Triceps + Front Delts      │
+                    │    Chest Fly                               Chest + Front Delts               │
+                    │    Chest Press                             Chest, Front Delts + Triceps      │
+                    │    Crunches                                Abs                               │
+                    │    Deadlift                                Hamstrings, Glutes, Lower Back +  │
+                    │    Decline Bench Press                     Chest + Triceps, Front Delts      │
+                    │    Drag Curl                               Biceps                            │
+                    ╰───────────────────────────────────────────────────── Week 45 · Nov 2 – Nov 8 ╯
+                                         ⢠⣾⢸⣧     ⢼⡖⣷⡀              ⠸⣿⣿⡇   ⢸⣿⢿⡆
+                                         ⢸⣿⣿⡇     ⢸⣿⣿⡇              ⠘⢟⢿⠃   ⠘⡿⡻⠃
+                                         ⢸⡿⣿⠁     ⠈⢿⣿⡇               ⢸⡇     ⢸⡟
+                                         ⢸⠧⠃       ⠘⢹⡇               ⠘⠃     ⠰⠇
+ type search  ·  ↑↓ select  ·  enter choose  ·  tab muscle  ·  ctrl-d delete custom  ·  esc close
